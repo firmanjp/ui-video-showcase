@@ -79,7 +79,8 @@ const loadTimeout = Number(args.timeout ?? 60) * 1000
 const FPS = preset.fps
 const FRAME_MS = 1000 / FPS
 const outputs = preset.outputs(args.name ?? stageId).map((o) => ({ ...o, path: path.join(outDir, o.file) }))
-const outNames = outputs.map((o) => path.relative(process.cwd(), o.path)).join(', ')
+const shown = (p) => (path.relative(process.cwd(), p).startsWith('..') ? p : path.relative(process.cwd(), p))
+const outNames = outputs.map((o) => shown(o.path)).join(', ')
 mkdirSync(outDir, { recursive: true })
 
 const playwright = await load('playwright')

@@ -32,8 +32,16 @@ blocky noise and costs bitrate. So:
   value of static noise inside the gradient (a tiny tiled noise image or an SVG `feTurbulence` at low
   opacity, blended over the gradient only). Static, so it compresses well.
 
-## Sizes and lengths
+## Sizes and render times
 
-A 30s video is roughly 60–150 MB for the master and 40–100 MB for the capped file, depending on how
-much moves. Render time is about 0.3–1s per frame at 4K capture on a laptop (a 30s 60fps video:
-~10–25 min). The `x` preset renders twice as fast (half the frames).
+Measured on the demo (a laptop, Apple silicon): files are small because CRF spends bits only where
+things move. Busy sections with photos or video inside will be several times larger.
+
+| Video | default (`.mp4` / `-master.mp4`) | x | Render time default / x |
+|---|---|---|---|
+| 3-card grid, 21.6s | 9 MB / 9 MB | 6 MB | 55s / 28s |
+| 3-card grid, 11.1s | 5 MB / 5 MB | 3 MB | 32s / 16s |
+| hero with layer blur, 11.1s | 3 MB / 3 MB | 3 MB | 98s / 49s |
+
+Roughly 0.04s per frame at 4K capture, up to 0.15s with the `layer` depth of field (a full-frame
+backdrop blur). The `x` preset renders about twice as fast (half the frames).
