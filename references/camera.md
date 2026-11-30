@@ -22,7 +22,7 @@ there to change the look of every stage that uses it; change a stage's `style` t
 | | soft | 4px, dim 25% / wash 25% | gentle focus |
 | | strong | 8px, dim 45% / wash 45% | strong focus on one part |
 
-Zoom is capped at `LEVELS.maxZoom` (3), so a small target (a button) never fills the screen with
+Zoom is capped at `LEVELS.maxZoom` (2.5), so a small target (a button) never fills the screen with
 pixels. Each hold also has a slow drift (zoom +2.5–5%, 14px sideways toward the next target).
 
 ### Factors: "a bit more", "a bit less"

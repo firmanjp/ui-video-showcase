@@ -12,7 +12,7 @@ export const LEVELS = {
   /** Share of the frame the target fills (by its tighter side). */
   zoom: { wide: 0.5, medium: 0.68, close: 0.86 } satisfies Record<ZoomLevel, number>,
   /** Never zoom past this (small targets such as a button would fill the screen). */
-  maxZoom: 3,
+  maxZoom: 2.5,
   /** Angles in degrees: x leans the plane back, y turns it sideways, z rolls it. */
   tilt: {
     subtle: { x: 8, y: 4, z: 2 },

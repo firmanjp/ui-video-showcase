@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { cubicBezier, FRAME, planShots, poseAt, resolveStyle, shotStarts, type Rect } from './camera'
-import { StageRuntimeContext, type StageRuntime } from './context'
+import { StageApiContext, StageRuntimeContext, type StageApi, type StageRuntime } from './context'
 import { applyPerCard, blendOutlines, clearPerCard, holeMask, projectRect } from './depthOfField'
 import { stages } from './stages'
 import type { Shot, StageConfig } from './types'
@@ -138,6 +138,8 @@ function StageScene({ config }: { config: StageConfig }) {
     () => ({ playing: playMode === 'all' ? 'all' : active, epochs, cards: config.cards ?? {}, storyDone, moment, flat }),
     [playMode, active, epochs, config.cards, storyDone, moment, flat],
   )
+
+  const api = useMemo<StageApi>(() => ({ storyDone, moment, flat }), [storyDone, moment, flat])
 
   const resolve = useCallback(
     (id: string): HTMLElement | null => {
@@ -315,9 +317,11 @@ function StageScene({ config }: { config: StageConfig }) {
   return (
     <div ref={viewportRef} style={{ position: 'fixed', inset: 0, overflow: 'hidden', background, perspectiveOrigin: '50% 50%' }}>
       <div ref={worldRef} style={{ position: 'absolute', top: 0, left: 0, width: config.worldWidth, transformOrigin: '0 0' }}>
-        <StageRuntimeContext.Provider value={runtime}>
-          <Section key={run} />
-        </StageRuntimeContext.Provider>
+        <StageApiContext.Provider value={api}>
+          <StageRuntimeContext.Provider value={runtime}>
+            <Section key={run} />
+          </StageRuntimeContext.Provider>
+        </StageApiContext.Provider>
       </div>
       {/* Depth of field, layer style: one backdrop blur over the frame with a soft hole on the target. */}
       <div ref={dofRef} aria-hidden style={{ position: 'absolute', inset: 0, pointerEvents: 'none', display: 'none' }} />

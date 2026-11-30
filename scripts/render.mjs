@@ -82,8 +82,10 @@ const outputs = preset.outputs(args.name ?? stageId).map((o) => ({ ...o, path: p
 const outNames = outputs.map((o) => path.relative(process.cwd(), o.path)).join(', ')
 mkdirSync(outDir, { recursive: true })
 
-const { chromium } = await load('playwright')
-const ffmpegPath = (await load('ffmpeg-static')).default
+const playwright = await load('playwright')
+const chromium = playwright.chromium ?? playwright.default.chromium
+const ffmpegStatic = await load('ffmpeg-static')
+const ffmpegPath = ffmpegStatic.default ?? ffmpegStatic
 
 // ---------------------------------------------------------------------------------------------- run
 let server
@@ -175,12 +177,14 @@ try {
     frames = i + 1
     const elapsed = (Date.now() - started) / 1000
     const eta = (elapsed / frames) * (total - frames)
-    process.stdout.write(`\rframe ${frames} of ${total}  ${((frames / total) * 100).toFixed(1)}%  eta ${clock(eta)}   `)
+    const line = `frame ${frames} of ${total}  ${((frames / total) * 100).toFixed(1)}%  eta ${clock(eta)}`
+    if (process.stdout.isTTY) process.stdout.write(`\r${line}   `)
+    else if (frames % Math.max(1, Math.round(total / 10)) === 0) console.log(line)
   }
   const timeline = await page.evaluate(() => window.__stage.timeline())
   ffmpeg.stdin.end()
   await ffmpegDone
-  process.stdout.write('\n')
+  if (process.stdout.isTTY) process.stdout.write('\n')
   console.log(`${(frames / FPS).toFixed(2)}s, ${frames} frames. Done in ${clock((Date.now() - started) / 1000)}: ${outNames}`)
   const sec = (ms) => `${(ms / 1000).toFixed(2)}s`
   for (const shot of timeline) {

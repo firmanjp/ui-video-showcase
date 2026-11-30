@@ -17,6 +17,11 @@ export type StageRuntime = {
 
 export const StageRuntimeContext = createContext<StageRuntime | null>(null)
 
+/** The stage's signals, as one stable object (it never changes during a stage's life). */
+export type StageApi = Pick<StageRuntime, 'storyDone' | 'moment' | 'flat'>
+
+export const StageApiContext = createContext<StageApi | null>(null)
+
 /** What one card (inside a StageSlot) sees. Null on the website. */
 export type StageCard = { startAt?: string; storyDone: () => void; moment: (name: string) => void; flat: StageRuntime['flat'] }
 
@@ -33,9 +38,12 @@ export function useStageCard() {
   return useContext(StageCardContext)
 }
 
-/** Anywhere in a staged section: `moment(name)` for timelines (heroes). Null on the website. */
+/**
+ * Anywhere in a staged section: `moment(name)` for timelines (heroes), `storyDone(slotId)`, `flat`.
+ * Null on the website. Stable: safe in effect dependencies (it never restarts a timeline).
+ */
 export function useStage() {
-  return useContext(StageRuntimeContext)
+  return useContext(StageApiContext)
 }
 
 /**
