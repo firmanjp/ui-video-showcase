@@ -1,0 +1,103 @@
+# Camera
+
+Every number lives in one place: `LEVELS` in `src/stage/camera.ts`. A stage's `plan.style` picks
+levels; the stage turns them into shots once the section is measured (`planShots`). Change a level
+there to change the look of every stage that uses it; change a stage's `style` to change one stage.
+
+## Knobs and levels
+
+| Knob | Level | Numbers | Looks like |
+|---|---|---|---|
+| zoom | wide | target fills 50% of the frame | the part plus plenty of context |
+| | medium | 68% | the part, comfortably framed |
+| | close | 86% | the part fills the screen |
+| | *number* | exact zoom (1 = 1 CSS px per output px at 1920 wide) | |
+| tilt | subtle | rotateX 8°, rotateY 4°, rotateZ 2° | almost flat, a hint of depth |
+| | medium | 14°, 7°, 4° | clearly 3D, still easy to read |
+| | dramatic | 22°, 12°, 7° | steep, cinematic |
+| movement | calm | glide 1.9s, hold after story 1.1s, min stay 1.8s, open 2.6s, close 4.2s, soft ease | slow and smooth |
+| | normal | 1.3s, 0.8s, 1.3s, 2.0s, 3.4s | balanced |
+| | snappy | 0.75s, 0.45s, 0.8s, 1.3s, 2.4s, sharp ease | quick cuts, energetic |
+| blur | off | 0 | everything sharp |
+| | soft | 4px, dim 25% / wash 25% | gentle focus |
+| | strong | 8px, dim 45% / wash 45% | strong focus on one part |
+
+Zoom is capped at `LEVELS.maxZoom` (3), so a small target (a button) never fills the screen with
+pixels. Each hold also has a slow drift (zoom +2.5–5%, 14px sideways toward the next target).
+
+### Factors: "a bit more", "a bit less"
+
+Every knob takes `[level, factor]`:
+
+- `tilt: ['dramatic', 0.8]` = 20% less than dramatic (angles × 0.8).
+- `zoom: ['close', 0.85]` = fill 85% of close. Or an exact `zoom: 1.6`.
+- `blur: ['strong', 1.3]` = 30% more blur and dim.
+- `movement: ['calm', 0.8]` = speed × 0.8, so 20% slower than calm. `['snappy', 1.2]` = faster.
+
+## Options
+
+- `start`: `left`, `right`, `top`, `bottom`, `centre`, or a corner (`top-left`, `bottom-right`…).
+  Decides the order (auto order) and the direction of the tilt: from the right mirrors rotateY and
+  rotateZ; from the bottom flips rotateX.
+- `path`: `in-order` (row by row, same direction), `zig-zag` (snake: each row turns back),
+  `single` (only the first tour step: push in, stay, pull back; no tour).
+- `open`: `flat` (start on a flat full view of the section, then glide into 3D) or `detail` (the first
+  frame is already the first target, tilted).
+- `close`: `flat` (pull back to the flat full view) or `detail` (end on the last target).
+
+## Presets
+
+```ts
+import { presets } from '../camera'
+style: { ...presets.elegant, start: 'right' }
+```
+
+| Name | zoom | tilt | movement | blur | start | path | open / close | Good for |
+|---|---|---|---|---|---|---|---|---|
+| Elegant | medium | subtle | calm | soft | left | in-order | flat / flat | calm brands, dense content |
+| Bold | close | dramatic | snappy | strong | right | zig-zag | detail / flat | launches, social clips |
+| Showcase | medium | medium | normal | soft | top-left | zig-zag | flat / flat | a clear tour of every part |
+| Spotlight | close | medium | calm | strong | centre | single | flat / flat | heroes, one feature |
+
+## Free-form requests → config
+
+| The user says | Change |
+|---|---|
+| "start bottom left" | `start: 'bottom-left'` |
+| "dramatic tilt, but a bit less" | `tilt: ['dramatic', 0.8]` |
+| "don't zoom in too far" | `zoom: ['close', 0.85]` or `zoom: 'medium'` |
+| "slower" / "faster" | `movement: ['normal', 0.8]` / `['normal', 1.25]` |
+| "less blur" | `blur: ['soft', 0.6]` or `'off'` |
+| "start straight on the first card" | `open: 'detail'` |
+| "end on the CTA" | put the CTA last, `order: 'as-written'`, `close: 'detail'` |
+| "card 2 a bit wider" | that step: `adjust: { zoom: 0.85 }` |
+| "move the framing up on the hero" | `adjust: { offsetY: 80 }` (output px, + is down) |
+| "skip the opening" | `open: 'detail'` |
+| anything else | `plan.edit: (shots) => …` (every field of every shot) |
+
+Apply the smallest change that matches the request, re-preview, and say what changed in plain words.
+
+## Planning a path
+
+**Grids (order: 'auto').** The stage groups targets into rows (centres within half a card height),
+orders rows from the top (or bottom), and walks each row from the start side. Zig-zag turns back on
+every row, so the camera never jumps across the frame. For a 2×3 grid from top-left zig-zag:
+1 → 2 → 3 ↓ 6 → 5 → 4. For a single row, in-order and zig-zag are the same: change `start` to mirror it.
+`centre` visits the target nearest the middle first, then outward.
+
+Two styles of the same grid should differ in more than one knob: e.g. Elegant from the left
+(flat open, subtle tilt, calm) vs Bold from the right (straight into detail, dramatic, snappy).
+
+**Single focus (path: 'single', or a hero).** One part matters. Open flat, glide in to it, hold
+for its story, pull back. For a hero with a timeline, use `order: 'as-written'` and list the parts in
+the order the timeline reveals them (headline → illustration → CTA), each waiting for a moment (see
+story-beats.md). Keep the tilt at subtle or medium on text-heavy heroes: steep angles hurt reading.
+
+**Big or tall sections.** The flat full view fits the whole section; on a very tall section that is
+small. Use `open: 'detail'`, or an extra region target (e.g. the top half) as the first step.
+
+## Shot fields (for `plan.edit`)
+
+`name, target, move (ms), duration (planned ms, glide included), minDuration, zoom, rotateX/Y/Z (deg),
+offsetX/Y (output px), focus, restart (slot id), wait ('story:<slot>' | 'moment:<name>'),
+drift { zoom (fraction), x, y (px) }`.
