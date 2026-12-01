@@ -33,6 +33,13 @@ These are small GIF previews. The real videos are sharp 1920×1080 MP4 files at 
   has a `package.json` file that mentions `react`, you are set. (This first version only supports React.)
 - **Node.js**, the program that runs JavaScript on your computer. Get it from [nodejs.org](https://nodejs.org) (version 18 or newer).
 
+**Limits, for now:**
+
+- **React websites only.** It films web pages built with React. It can't film native apps, such as
+  iPhone apps made with Swift, or Android apps.
+- **All videos are 16:9** (1920×1080, the shape of a widescreen TV). There are no square or vertical
+  videos yet. If you're leaving a space for the video on a website, make that space 16:9 too.
+
 ## 3. Install
 
 Run this once in your terminal:
@@ -86,6 +93,10 @@ Copy any of these and change the details:
 - *"Make a web version of my hero video for my landing page."*
 - *"Make a web version of the pricing video, 30 frames per second so the files are smaller."*
 - *"Make a web version that doesn't loop."*
+- *"Make a self-playing demo of the home screen with a fake cursor that taps through Search, Filters
+  and Save, only on the stage. Then make a Showcase video of it."*
+- *"Add the video from ~/projects/app/recordings/hero-web to this landing page, in place of the
+  16:9 placeholder."*
 
 ## 6. Camera cheat sheet
 
@@ -171,7 +182,56 @@ A 10-second video is about half a megabyte; a 20-second one is about 1 to 2 mega
 
 Or just ask Claude: *"Add the hero web video to my landing page, under the headline."*
 
-## 8. Troubleshooting
+### How to watch your web video
+
+- **Quick look:** open one of the `.mp4` files in the `name-web` folder, for example
+  `hero-1080.mp4`. It plays in QuickTime or any video player.
+- **See it like on a real page:** ask Claude *"Open the hero embed.html through a local server"*.
+  A local server is a small web server that runs only on your computer. Claude starts it and gives
+  you a link. Then you can check what visitors will see: the video plays by itself, loops, and pauses
+  when you scroll it off screen.
+
+Double-clicking `embed.html` opens it straight from your disk, not through a server. Browsers treat
+pages opened that way differently, so the video may not load, loop or pause like it will on your site.
+
+## 8. Good to know
+
+### Showing an interaction
+
+Want a video of your app being used, like someone tapping through a screen? The skill moves the
+camera, but it doesn't click or type for you. The interaction has to play by itself on the stage.
+
+Claude can build that for you. It runs only on the video stage, so your real website doesn't change.
+For example:
+
+- *"Make a self-playing demo of the home screen with a fake cursor that taps through Search,
+  Filters and Save, only on the stage."*
+
+Then ask for the video as usual.
+
+### Make the video in one project, use it in another
+
+Often the product and the marketing website are two separate projects. That's fine:
+
+1. Open Claude Code in the **product** project and make the video with the `web` preset.
+2. Open Claude Code in the **website** project and ask it to add the video, for example:
+   *"Add the video from ~/projects/app/recordings/hero-web to the landing page. Replace the 16:9
+   placeholder under the headline."*
+
+Claude copies the `hero-web` folder into the website and adds the video in place of the placeholder.
+
+### Working in a team or client repo
+
+The first time, the skill adds a few files to the project: a `src/stage` folder (the video stage)
+and a render script, plus two helper tools. They only run on your computer and never show on the
+live site, but your teammates or client will see them in the code. Two easy options:
+
+- **Make the video on a separate branch** (a copy of the code where you can try things without
+  touching the main version). Ask Claude: *"Make a new branch for the video work."*
+- **Remove the kit when you're done.** Ask Claude: *"Remove the video stage kit from this project,
+  but keep the videos."*
+
+## 9. Troubleshooting
 
 **The video is blank or shows an error message.** The preview page could not find your section.
 Open the preview link in your browser and tell Claude what you see there.
@@ -197,7 +257,7 @@ Ask Claude to *"add dithering to the gradient"* (a tiny bit of invisible noise t
 **The animation in the video doesn't match my website.** Ask Claude to compare the preview with the
 website. Sometimes a card's own animation has a small bug that only shows on the video stage.
 
-## 9. How to update
+## 10. How to update
 
 New versions add features and fix problems. To get the latest version, run this in your terminal:
 

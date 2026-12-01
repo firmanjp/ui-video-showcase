@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.1.1 (2026-12-01)
+
+Docs only, no code changes.
+
+- README: how to watch a web video (open the MP4, or `embed.html` through a local server), showing an
+  interaction (it has to play by itself on the stage), making the video in one project and using it
+  in another, working in a team or client repo, and the current limits (React websites only; every
+  video is 16:9).
+- SKILL.md: the same guidance for Claude, plus how to remove the kit from a project cleanly.
+
 ## v1.1.0 (2026-12-01)
 
 **New: `web` output, for videos on your own website** (product pages, landing pages).

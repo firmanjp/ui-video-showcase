@@ -16,6 +16,13 @@ Skill folder: the folder this file is in (usually `~/.claude/skills/ui-video-sho
 - A React project (Vite, Next.js, CRA…) with a dev server. Node.js 18+.
 - In the project: `npm install -D playwright ffmpeg-static` and `npx playwright install chromium`.
 
+Limits: React web pages only (not native iOS/Android apps: say so and stop). Every video is 16:9,
+1920×1080; there are no square or vertical videos yet. When the video will fill a space on a website,
+tell the user that space should be 16:9.
+
+In a team or client repo, the kit adds `src/stage/`, `scripts/render.mjs`, a `render:video` script and
+two devDependencies. Before installing, offer to work on a separate branch.
+
 ## Workflow
 
 ### 1. Install the stage kit (once per project)
@@ -93,3 +100,28 @@ files are. If something looks wrong, read `references/pitfalls.md` before changi
 For `web`, preview the loop first at `/?stage=<id>&loop=1`. After rendering, offer to place the
 video on their site: copy the `<id>-web` folder into the public folder and use the generated
 `<Id>Video.tsx` (React), or the `<video>` + `<script>` from `embed.html`.
+
+## Good to know
+
+**Interactions (an app screen being used).** The camera doesn't click or type. If the user wants an
+interaction on video, build it to play by itself on the stage only: a stage-only component (gated on
+`useStage()` being non-null) with a fake cursor that moves, taps and types through the steps they
+name, on the fake clock (timers / CSS / WAAPI, no real input events). Report the end with
+`storyDone()` or `moment()`. The website must not change.
+
+**Watching a web render.** The `.mp4` files open in any player. To see the real behaviour (autoplay,
+loop, pause off screen), serve the `<id>-web` folder over HTTP, e.g. `npx serve recordings/<id>-web`
+(it supports Range requests, which Safari needs for video), and give the user the `embed.html` link.
+Opening `embed.html` straight from disk (`file://`) can block loading or seeking.
+
+**Using the video in another project.** Render with `web` where the section lives. In the website
+project, copy the `<id>-web` folder into its public folder and add `<Id>Video.tsx` (React) or the
+`<video>` + `<script>` from `embed.html`, in place of the 16:9 placeholder the user points to. No kit
+is needed in the website project.
+
+**Removing the kit** (when asked, e.g. at the end of client work): delete `src/stage/`,
+`scripts/render.mjs`, the `render:video` script, the `?stage=` route in the entry file, the
+`StageSlot` wrappers and `useStage` / `useStageCard` / `useStagePlaying` / `readFlat` calls in
+sections (put back the plain play gate and plain `getBoundingClientRect` reads), and the `playwright`
+and `ffmpeg-static` devDependencies. Keep `recordings/` unless told otherwise. Build afterwards to
+confirm nothing still imports the kit.
