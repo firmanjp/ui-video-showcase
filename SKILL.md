@@ -73,12 +73,23 @@ video). The console logs each shot and signal. Press R to replay. Check every ta
 
 ### 6. Render
 
+Pick the preset from where the video will be shown; if the user hasn't said, ask:
+
+- **Social media** (LinkedIn, Instagram, YouTube, Slack, decks): `social`; for **X**: `x`.
+- **Their own website** (product page, landing page, docs): suggest `web`. It loops seamlessly by
+  default (`--no-loop` to turn off), `--fps 30` for smaller files.
+
 ```bash
-npm run render:video -- --stage <id>             # social, 60fps: recordings/<id>.mp4 + <id>-master.mp4
-npm run render:video -- --stage <id> --preset x  # 30fps for X: recordings/<id>-x.mp4
+npm run render:video -- --stage <id>                  # social, 60fps: recordings/<id>.mp4 + <id>-master.mp4
+npm run render:video -- --stage <id> --preset x       # 30fps for X: recordings/<id>-x.mp4
+npm run render:video -- --stage <id> --preset web     # recordings/<id>-web/: AV1 + MP4, 1080p + 720p, posters, embed
 ```
 
 The dev server must be running (or add `--serve "npm run dev"`); pass `--url` if it is not on
 `http://localhost:5173/`. The log prints each shot's real length and when its signal came: use it to
 tune `estimate` values. Presets and platforms: `references/encoding.md`. Tell the user where the
 files are. If something looks wrong, read `references/pitfalls.md` before changing the stage.
+
+For `web`, preview the loop first at `/?stage=<id>&loop=1`. After rendering, offer to place the
+video on their site: copy the `<id>-web` folder into the public folder and use the generated
+`<Id>Video.tsx` (React), or the `<video>` + `<script>` from `embed.html`.

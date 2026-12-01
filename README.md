@@ -67,7 +67,8 @@ Restart Claude Code afterwards. That's it.
    or two.
 
 **Where are my videos?** In a `recordings` folder inside your project, for example
-`recordings/pricing.mp4`. Claude also tells you the exact file names when it's done.
+`recordings/pricing.mp4`, or `recordings/pricing-web/` for a web version. Claude also tells you the
+exact file names when it's done.
 
 ## 5. Example requests
 
@@ -82,6 +83,9 @@ Copy any of these and change the details:
 - *"Less blur on the cards that aren't in focus."*
 - *"Open straight on the first card instead of the full section."*
 - *"Make a version for X (Twitter)."*
+- *"Make a web version of my hero video for my landing page."*
+- *"Make a web version of the pricing video, 30 frames per second so the files are smaller."*
+- *"Make a web version that doesn't loop."*
 
 ## 6. Camera cheat sheet
 
@@ -120,14 +124,52 @@ You can mention any of these in your request. "A bit more" and "a bit less" work
 
 ## 7. Output
 
-Every video is 1920×1080 (Full HD). There are two output presets:
+There are three output presets. A preset is a set of video settings made for one place where the
+video will be shown. Just tell Claude where the video is going.
 
 | Preset | You get | Use it for |
 |---|---|---|
-| **social** | `name.mp4` (60 frames per second) and `name-master.mp4` (same, higher quality, bigger file) | LinkedIn, Instagram, YouTube, your website, presentations, Slack. Keep the master as your archive copy or for a video editor. |
-| **x** | `name-x.mp4` (30 frames per second) | X (Twitter). X re-compresses every video; this file is made the way X likes it, so it stays sharp. |
+| **social** | `name.mp4` (1920×1080, 60 frames per second) and `name-master.mp4` (same, higher quality, bigger file) | LinkedIn, Instagram, YouTube, presentations, Slack. Keep the master as your archive copy or for a video editor. |
+| **x** | `name-x.mp4` (1920×1080, 30 frames per second) | X (Twitter). X re-compresses every video; this file is made the way X likes it, so it stays sharp. |
+| **web** | a folder, `name-web`, with small video files, a preview picture and ready-to-paste code | Your own website: product pages, landing pages. |
 
-Just say *"render it"* for `social`, or *"make a version for X"* for the X preset.
+Say *"render it"* for `social`, *"make a version for X"* for `x`, or *"make a web version"* for `web`.
+
+### Use it on your website
+
+The `web` preset makes videos that are light enough to sit on a web page and play by themselves,
+like a moving picture. In the `name-web` folder you get:
+
+- **Two video formats.** AV1 (a newer format that makes the smallest files) and MP4 (plays everywhere).
+  Each browser picks the first one it can play.
+- **Two sizes.** 1280×720 for phones and small screens, 1920×1080 for large and sharp screens.
+  The page picks the right one by itself.
+- **A poster.** A still picture of the first frame, shown until the video starts, so visitors
+  never see an empty box.
+- **`embed.html`.** A small web page with the code to copy into your own page.
+- **`NameVideo.tsx`.** The same thing as a React component.
+
+The video plays muted and loops without a visible jump. It only loads when a visitor scrolls near it,
+and it pauses when it's off screen, so it doesn't slow your page down. Visitors who turned on
+"reduce motion" in their settings see the poster instead of the video.
+
+A 10-second video is about half a megabyte; a 20-second one is about 1 to 2 megabytes.
+
+**To add it to your site:**
+
+1. Copy the `name-web` folder into your site's public folder, for example `public/videos/`.
+2. In a React site, copy `NameVideo.tsx` into your components and use it:
+
+   ```tsx
+   import HeroVideo from './HeroVideo'
+
+   <HeroVideo src="/videos/hero-web/" />
+   ```
+
+   On any other website, open `embed.html`, and copy the `<video>` tag and the `<script>` below it
+   into your page.
+
+Or just ask Claude: *"Add the hero web video to my landing page, under the headline."*
 
 ## 8. Troubleshooting
 
@@ -154,6 +196,21 @@ Ask Claude to *"add dithering to the gradient"* (a tiny bit of invisible noise t
 
 **The animation in the video doesn't match my website.** Ask Claude to compare the preview with the
 website. Sometimes a card's own animation has a small bug that only shows on the video stage.
+
+## 9. How to update
+
+New versions add features and fix problems. To get the latest version, run this in your terminal:
+
+```bash
+cd ~/.claude/skills/ui-video-showcase && git pull
+```
+
+**Installed with the ZIP?** Download the ZIP again, and replace the old `ui-video-showcase` folder
+with the new one.
+
+**Get told about new versions:** on this project's GitHub page, click **Watch**, then **Custom**, tick
+**Releases**, and click **Apply**. GitHub will email you when a new version comes out. What changed
+in each version is in [CHANGELOG.md](CHANGELOG.md).
 
 ## For developers
 
