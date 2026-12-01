@@ -11,6 +11,8 @@ declare global {
     /** Stage control: used by scripts/render.mjs, and by non-React code to send signals. */
     __stage?: {
       ready: boolean
+      /** The shot list ends on its opening framing (seamless loop). */
+      loop: boolean
       /** Stage time and the timeline's length so far, ms. Over once t >= total. */
       status: () => { t: number; total: number }
       /** Each shot's start, effective length, and when its signal came (ms, stage time). */
@@ -25,6 +27,12 @@ declare global {
       moment: (name: string) => void
     }
   }
+}
+
+/** `?loop=1` / `?loop=0` overrides the plan's seamless loop (the web render sets it). Undefined: the plan decides. */
+function loopFromUrl() {
+  const value = new URLSearchParams(window.location.search).get('loop')
+  return value === null ? undefined : value !== '0' && value !== 'false'
 }
 
 /** The stage id from the URL (`?stage=<id>`), or null. */
@@ -175,7 +183,7 @@ function StageScene({ config }: { config: StageConfig }) {
       }
       rects.current = next
     })
-    shotsRef.current = planShots(config, rects.current)
+    shotsRef.current = planShots(config, rects.current, { loop: loopFromUrl() })
   }, [config, flat, resolve, targets])
 
   const frame = useCallback(() => {
@@ -283,6 +291,7 @@ function StageScene({ config }: { config: StageConfig }) {
       start()
       window.__stage = {
         ready: true,
+        loop: shotsRef.current.at(-1)?.loopBack === true,
         status: () => {
           const t = now()
           return { t, total: durationsAt(t).reduce((a, b) => a + b, 0) }

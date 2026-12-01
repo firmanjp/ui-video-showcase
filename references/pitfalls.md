@@ -80,6 +80,13 @@ side and not the other, and dimming darkens half of it. On the stage, draw share
 overlay above the cards (absolutely positioned, `pointer-events: none`), only when `useStage()` is
 non-null, and hide the cards' own borders there. The website keeps its per-card borders.
 
+## Media queries follow the window, not the stage
+
+The section is laid out at the stage's `worldWidth`, but CSS media queries (and `matchMedia`) still
+read the browser window. In a narrow preview window a grid can switch to its mobile layout (cards
+stacked), so the camera plans a different path than the render, which always uses a 1920×1080 window.
+Preview in a window at least as wide as `worldWidth`. Container queries follow the stage width.
+
 ## Smaller ones
 
 - **Fonts**: the stage waits for `document.fonts.ready` before measuring. A font that loads later

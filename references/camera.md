@@ -45,6 +45,24 @@ Every knob takes `[level, factor]`:
   frame is already the first target, tilted).
 - `close`: `flat` (pull back to the flat full view) or `detail` (end on the last target).
 
+## Seamless loop (`plan.loop`)
+
+For videos that play on repeat (website backgrounds, product pages). With loop on, the closing shot is
+replaced by a **Loop back** shot: the camera glides back to exactly the first shot's framing (its pose
+before its drift starts) and stays still for 1.2s (`LOOP.hold`). The last frame's framing equals the
+first frame's, so the camera never jumps when the video restarts.
+
+The parts themselves may be in a different state at the end than at the start (a card mid-loop vs
+idle). The `web` render hides that: it crossfades the last 0.5s (`LOOP.fade`) into the first, during
+the still hold, so content dissolves instead of jumping. See encoding.md.
+
+- On by default for `--preset web` (the renderer adds `?loop=1`); `--no-loop` turns it off.
+- `loop: true` in a plan turns it on for every preset; `?loop=0` / `?loop=1` in the preview URL
+  overrides the plan. Preview a loop at `/?stage=<id>&loop=1`.
+- `close` is ignored while looping. `plan.edit` runs before the Loop back shot is added, so the loop
+  returns to the edited first shot.
+- Works with any opening: a flat open loops on the full view, a detail open loops on the first part.
+
 ## Presets
 
 ```ts

@@ -150,7 +150,7 @@ function adjusted(shot: Shot, adjust?: ShotAdjust): Shot {
 }
 
 /** Turns a stage's plan into shots, once its targets are measured. Deterministic. */
-export function planShots(config: StageConfig, rects: Record<string, Rect>): Shot[] {
+export function planShots(config: StageConfig, rects: Record<string, Rect>, options: { loop?: boolean } = {}): Shot[] {
   const plan: ShotPlan = config.plan
   const style = plan.style
   const s = resolveStyle(style)
@@ -217,8 +217,33 @@ export function planShots(config: StageConfig, rects: Record<string, Rect>): Sho
     shots.push(adjusted(shot, step.adjust))
   })
 
-  if (style.close === 'flat') shots.push(adjusted(flat('Close (flat)', s.movement.close * 0.55, s.movement.close, -s.movement.drift * 0.4), plan.closeAdjust))
-  return plan.edit ? plan.edit(shots) : shots
+  const loop = options.loop ?? plan.loop ?? false
+  if (style.close === 'flat' && !loop) shots.push(adjusted(flat('Close (flat)', s.movement.close * 0.55, s.movement.close, -s.movement.drift * 0.4), plan.closeAdjust))
+  const edited = plan.edit ? plan.edit(shots) : shots
+  return loop ? [...edited, loopBack(edited[0], s.movement)] : edited
+}
+
+/** How long a loop's last framing stays still: the renderer's crossfade (LOOP.fade) happens inside it. */
+export const LOOP = { hold: 1200, fade: 500 }
+
+/**
+ * Seamless loop: glide back to the first shot's framing (its pose at t = 0, before its drift) and stay
+ * still, so the last frame matches the first. Never restarts a card or waits for a signal.
+ */
+function loopBack(first: Shot, movement: { close: number; minHold: number }): Shot {
+  const move = movement.close * 0.55
+  const duration = move + Math.max(LOOP.hold, movement.minHold)
+  return {
+    ...first,
+    name: 'Loop back',
+    loopBack: true,
+    move,
+    duration,
+    minDuration: duration,
+    restart: undefined,
+    wait: undefined,
+    drift: { zoom: 0, x: 0, y: 0 },
+  }
 }
 
 /* ================================================================================================

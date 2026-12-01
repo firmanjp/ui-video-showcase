@@ -107,6 +107,11 @@ export type ShotPlan = {
   /** Free-form adjustments to the open / close shots. */
   openAdjust?: ShotAdjust
   closeAdjust?: ShotAdjust
+  /**
+   * Seamless loop: the video ends on exactly the framing it opens with (replaces the closing shot), so
+   * a looping video never jumps. The `web` render turns it on (`?loop=1`); `?loop=0` turns it off.
+   */
+  loop?: boolean
   /** Last word: edit the generated shots (any field) before they play. */
   edit?: (shots: Shot[]) => Shot[]
 }
@@ -138,6 +143,8 @@ export type Shot = {
   wait?: string
   /** Slow move over the hold, eased in and out. */
   drift: { zoom: number; x: number; y: number }
+  /** The seamless loop's last shot (back on the opening framing). */
+  loopBack?: boolean
 }
 
 /* ------------------------------------------------------------------------------------------------
