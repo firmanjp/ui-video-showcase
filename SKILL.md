@@ -74,7 +74,7 @@ video). The console logs each shot and signal. Press R to replay. Check every ta
 ### 6. Render
 
 ```bash
-npm run render:video -- --stage <id>             # 60fps: recordings/<id>.mp4 + <id>-master.mp4
+npm run render:video -- --stage <id>             # social, 60fps: recordings/<id>.mp4 + <id>-master.mp4
 npm run render:video -- --stage <id> --preset x  # 30fps for X: recordings/<id>-x.mp4
 ```
 

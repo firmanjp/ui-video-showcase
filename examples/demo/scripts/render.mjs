@@ -9,7 +9,7 @@
  *
  * Options
  *   --stage <id>      stage id (required)
- *   --preset <name>   default | x                                   (default: default)
+ *   --preset <name>   social | x                                    (default: social; `default` = social)
  *   --url <url>       page that hosts the stage                       (default: http://localhost:5173/)
  *   --out <dir>       output folder, relative to the current folder   (default: recordings)
  *   --serve "<cmd>"   start the dev server with this command first, stop it at the end
@@ -25,7 +25,7 @@
  * - Each frame steps 1/fps (cumulative whole-ms steps: no drift), is captured as a lossless PNG and
  *   piped into ffmpeg (no frames on disk).
  * - Presets (see references/encoding.md):
- *   default  60fps, CRF 14, one capture, two files:
+ *   social   60fps, CRF 14, one capture, two files (`default` is an alias):
  *            <name>.mp4         H.264 High 4.2, -maxrate 50M -bufsize 62.5M (social platforms)
  *            <name>-master.mp4  same, uncapped (archive / editing)
  *   x        30fps: <name>-x.mp4, H.264 High 4.1, CRF 16, -maxrate 25M -bufsize 25M, 1s keyframes
@@ -47,7 +47,7 @@ const ENCODE = [
   '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-movflags', '+faststart',
 ]
 const PRESETS = {
-  default: {
+  social: {
     fps: 60,
     outputs: (name) => [
       { file: `${name}.mp4`, args: ['-crf', '14', '-level:v', '4.2', '-maxrate', '50M', '-bufsize', '62.5M'] },
@@ -65,11 +65,13 @@ const PRESETS = {
 // ---------------------------------------------------------------------------------------------- args
 const args = parseArgs(process.argv.slice(2))
 const stageId = args.stage
-const presetName = args.preset ?? 'default'
+/** Old names that still work. */
+const ALIASES = { default: 'social' }
+const presetName = ALIASES[args.preset] ?? args.preset ?? 'social'
 const preset = PRESETS[presetName]
 if (!stageId || !preset || args.help) {
   console.error(
-    'Usage: node render.mjs --stage <id> [--preset default|x] [--url http://localhost:5173/] [--out recordings] [--serve "npm run dev"]',
+    'Usage: node render.mjs --stage <id> [--preset social|x] [--url http://localhost:5173/] [--out recordings] [--serve "npm run dev"]',
   )
   process.exit(stageId && !preset ? 1 : args.help ? 0 : 1)
 }

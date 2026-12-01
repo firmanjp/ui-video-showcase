@@ -6,7 +6,9 @@ and encodes H.264 with libx264 `-preset slow -tune film -aq-mode 3`, `yuv420p`, 
 
 ## Presets
 
-### `default` (60fps): LinkedIn, Instagram, YouTube, websites, Slack, decks
+### `social` (60fps): LinkedIn, Instagram, YouTube, Slack, decks
+
+(`default` still works as an old name for `social`.)
 
 One capture, two files:
 
@@ -37,7 +39,7 @@ blocky noise and costs bitrate. So:
 Measured on the demo (a laptop, Apple silicon): files are small because CRF spends bits only where
 things move. Busy sections with photos or video inside will be several times larger.
 
-| Video | default (`.mp4` / `-master.mp4`) | x | Render time default / x |
+| Video | social (`.mp4` / `-master.mp4`) | x | Render time social / x |
 |---|---|---|---|
 | 3-card grid, 21.6s | 9 MB / 9 MB | 6 MB | 55s / 28s |
 | 3-card grid, 11.1s | 5 MB / 5 MB | 3 MB | 32s / 16s |

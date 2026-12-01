@@ -124,10 +124,10 @@ Every video is 1920×1080 (Full HD). There are two output presets:
 
 | Preset | You get | Use it for |
 |---|---|---|
-| **default** | `name.mp4` (60 frames per second) and `name-master.mp4` (same, higher quality, bigger file) | LinkedIn, Instagram, YouTube, your website, presentations, Slack. Keep the master as your archive copy or for a video editor. |
+| **social** | `name.mp4` (60 frames per second) and `name-master.mp4` (same, higher quality, bigger file) | LinkedIn, Instagram, YouTube, your website, presentations, Slack. Keep the master as your archive copy or for a video editor. |
 | **x** | `name-x.mp4` (30 frames per second) | X (Twitter). X re-compresses every video; this file is made the way X likes it, so it stays sharp. |
 
-Just say *"render it"* for the default, or *"make a version for X"* for the X preset.
+Just say *"render it"* for `social`, or *"make a version for X"* for the X preset.
 
 ## 8. Troubleshooting
 
