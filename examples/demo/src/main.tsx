@@ -4,16 +4,18 @@ import '@fontsource/space-grotesk/400.css'
 import '@fontsource/space-grotesk/600.css'
 import './index.css'
 import App from './App'
+import { showcaseIdFromUrl } from './showcase/route'
 
-/** Dev only: `?stage=<id>` films a section as a product video (src/stage). */
-const stageId = import.meta.env.DEV ? new URLSearchParams(location.search).get('stage') : null
-const Stage = lazy(() => import('./stage/Stage'))
+/** Dev only: `?showcase=<id>` films a section as a product video (src/showcase). */
+const showcaseId = import.meta.env.DEV ? showcaseIdFromUrl() : null
+// Behind DEV too: production builds don't even emit the showcase chunk.
+const Showcase = import.meta.env.DEV ? lazy(() => import('./showcase/Showcase')) : null
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    {stageId ? (
+    {showcaseId && Showcase ? (
       <Suspense>
-        <Stage id={stageId} />
+        <Showcase id={showcaseId} />
       </Suspense>
     ) : (
       <App />

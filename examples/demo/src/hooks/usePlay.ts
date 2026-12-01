@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { useStagePlaying } from '../stage/context'
+import { useShowcasePlaying } from '../showcase/context'
 
 /** Dev only: `?autoplay` plays every card, without hover (for screen recordings). */
 const AUTOPLAY = import.meta.env.DEV && new URLSearchParams(window.location.search).has('autoplay')
 
-/** Play gate for cards: plays while hovered (or always with ?autoplay). On the stage, the stage decides. */
+/** Play gate for cards: plays while hovered (or always with ?autoplay). On the showcase, the showcase decides. */
 export function usePlay<T extends HTMLElement>() {
   const ref = useRef<T>(null)
   const [hovered, setHovered] = useState(false)
@@ -20,8 +20,8 @@ export function usePlay<T extends HTMLElement>() {
       el.removeEventListener('pointerleave', leave)
     }
   }, [])
-  const stagePlaying = useStagePlaying() // null on the website
-  return { ref, play: stagePlaying ?? (AUTOPLAY || hovered) }
+  const showcasePlaying = useShowcasePlaying() // null on the website
+  return { ref, play: showcasePlaying ?? (AUTOPLAY || hovered) }
 }
 
 /**

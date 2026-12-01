@@ -1,14 +1,14 @@
 import { usePlay, useSteps } from '../hooks/usePlay'
-import { useStageCard } from '../stage/context'
+import { useShowcaseCard } from '../showcase/context'
 
 const TASKS = ['Draft the brief', 'Review designs', 'Ship to staging', 'Tell the team']
 
 /** Tasks tick off one by one. Story: the last task is checked. */
 export default function TasksCard() {
   const { ref, play } = usePlay<HTMLElement>()
-  const stage = useStageCard() // null on the website
+  const showcase = useShowcaseCard() // null on the website
   // Story beat: the last task is checked.
-  const step = useSteps(play, [400, 550, 550, 550], 1800, () => stage?.storyDone())
+  const step = useSteps(play, [400, 550, 550, 550], 1800, () => showcase?.storyDone())
   return (
     <article ref={ref} className="card">
       <ul className="card-visual tasks">

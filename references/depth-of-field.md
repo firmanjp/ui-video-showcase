@@ -4,7 +4,7 @@ While the camera is on a target with `focus`, everything else goes soft. The amo
 style's `blur` level (`LEVELS.blur`: off / soft 4px / strong 8px). Opening and closing flat shots
 never blur. Glides blend the blur in and out.
 
-## Tone: dim vs wash (`tone` in the stage config)
+## Tone: dim vs wash (`tone` in the showcase config)
 
 - **dark** sections: unfocused parts blur and **dim** (`brightness(1 - dim)`). Dimming a dark card
   sinks it into the background.
@@ -34,7 +34,7 @@ Pick the tone from the section's background, not the page's.
 
 ## Things to avoid
 
-- No vignette or other gradients added by the stage: a dark gradient on a dark background bands in
+- No vignette or other gradients added by the showcase: a dark gradient on a dark background bands in
   8-bit video. If a gradient is part of the design and bands, dither it at the source (see encoding.md).
 - Shared border lines between cards: per-card blur softens them, see pitfalls.md.
 - Blur on huge elements is expensive in the browser preview (not in the render): if preview stutters,

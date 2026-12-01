@@ -1,5 +1,76 @@
 # Changelog
 
+## v2.0.0 (2026-12-01)
+
+Fixes from the first real-project test (a hero in an existing app that already had its own video
+tool). The kit is renamed, installs next to whatever a project already has, and heroes can start
+their animation when the camera arrives.
+
+**Renamed: "stage" is now "showcase", everywhere.** Folder `src/showcase/`, URL `?showcase=<id>`,
+`<Showcase>`, `<ShowcaseSlot>`, `useShowcase()`, `useShowcaseCard()`, `useShowcasePlaying()`,
+`defineShowcases`, `render.mjs --showcase <id>`. The control object is `window.__showcase`, typed
+locally: the kit no longer adds a global `Window` type (that broke the build of a project that
+declared its own `Window.__stage`).
+
+**New: an install script that checks first.** `node <skill>/scripts/install.mjs` looks at the project
+before writing anything. If the kit folder, URL parameter, window handle, render script or npm script
+is already taken, it picks a free one (e.g. `src/ui-showcase/`, `?ui-showcase=`, `render:showcase`)
+and says so. All of them go in one file, `showcase.config.json`, read by the kit and by `render.mjs`
+(`--param` and `--config` override it). It never replaces an existing file, and it reuses the
+project's `playwright` and `ffmpeg-static`, printing an install command only for what is missing, at
+a matching version.
+
+**New: videos are never overwritten.** They go to `recordings/showcase/`. If a file is already there,
+`render.mjs` asks in a terminal and stops elsewhere; `--overwrite` replaces, `--name` keeps both.
+
+**New: heroes can start when the camera arrives.** `useShowcase().arrival` is when the camera lands on
+the first part (opening + glide: 3.3s for Showcase, 4.5s for Elegant, 0 when it opens on the detail).
+A showcase's `section: { delay: 'arrival' }` (or ms) comes to the section as `useShowcase().delay`;
+`section.startAt` works like a card's `startAt`. (story-beats.md used to suggest reading a delay from
+`useStage()`, which had none.)
+
+**New: in-view helpers.** `observeInView` and `useShowcaseInView` are an IntersectionObserver on the
+website; on the showcase everything in the section counts as in view, so sections that pause off
+screen don't pause when the camera zooms parts out of the window.
+
+**New: debug view.** `?showcase=<id>&debug=1` draws every target's box with its name and
+coordinates, logs the boxes, and shows the current shot.
+
+Also:
+
+- Signals from a replaced mount are ignored (the section mounts once before the showcase starts and
+  again at every start); story-beats.md says to clear timers on unmount.
+- An id used twice in `defineShowcases` stops with an error naming it.
+- `render.mjs` checks for Playwright 1.45 or later (its fake clock).
+- The example shot list is no longer copied into projects (`templates/example.shots.ts`).
+- SKILL.md: for heroes (`order: 'as-written'`) Claude no longer asks where the camera starts; the
+  entry-file snippet keeps `StrictMode`, shows its imports, and how to sit next to existing routes.
+- A collision test, `node tests/collisions.mjs`: installs into a project that already has
+  `src/stage/`, `?stage=`, a global `Window.__stage`, `src/showcase/`, videos and pinned packages,
+  then films a hero with a delayed timeline.
+- Same videos as v1.1.1: all nine demo renders (3 showcases × social, x, web) have the same length and
+  shot timeline, and differ from v1.1.1 only as much as two v1.1.1 renders differ from each other
+  (sub-visible pixel noise, PSNR 52 dB or more; signal times within 10ms).
+
+### Upgrading from 1.x
+
+Your v1 files keep working until you switch; v2 installs next to them.
+
+1. Update the skill (`git pull`), then in the project run `node ~/.claude/skills/ui-video-showcase/scripts/install.mjs`.
+   It leaves `src/stage/` and the old `scripts/render.mjs` alone (so it may pick
+   `scripts/render-showcase.mjs` and `render:showcase`).
+2. Move your shot lists from `src/stage/stages/` to `src/showcase/showcases/`, and register them in
+   `showcases/index.ts` with `defineShowcases({ … })` instead of `stages: Record<string, StageConfig>`.
+3. In your sections, rename: `StageSlot` → `ShowcaseSlot`, `useStage` → `useShowcase`,
+   `useStageCard` → `useShowcaseCard`, `useStagePlaying` → `useShowcasePlaying`, and import from the
+   new folder.
+4. Replace the `?stage=` route in your entry file with the one in SKILL.md (step 1.4).
+5. Delete `src/stage/` and the old `scripts/render.mjs`. Rename `render:showcase` back to
+   `render:video` in `package.json` and `showcase.config.json` if you like.
+
+Preview links are now `?showcase=<id>`, renders go to `recordings/showcase/`, and `--stage <id>` still
+works in `render.mjs`. Or ask Claude: *"Upgrade the video showcase kit to version 2."*
+
 ## v1.1.1 (2026-12-01)
 
 Docs only, no code changes.

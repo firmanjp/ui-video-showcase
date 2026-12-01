@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useStage } from '../stage/context'
+import { useShowcase } from '../showcase/context'
 
 const WORDS = ['Plan', 'less.', 'Make', 'more.']
 
@@ -9,15 +9,15 @@ const WORDS = ['Plan', 'less.', 'Make', 'more.']
  */
 export default function Hero() {
   const [phase, setPhase] = useState(0)
-  const stage = useStage() // null on the website
+  const showcase = useShowcase() // null on the website
   useEffect(() => {
     const at = [200, 1700, 4100]
     const timers = at.map((ms, i) => window.setTimeout(() => setPhase(i + 1), ms))
-    // Stage moments: the last word has landed (200 + 3 × 160 + 600), the illustration's dot has popped.
-    timers.push(window.setTimeout(() => stage?.moment('headline-in'), 1300))
-    timers.push(window.setTimeout(() => stage?.moment('illustration-done'), 4000))
+    // Showcase moments: the last word has landed (200 + 3 × 160 + 600), the illustration's dot has popped.
+    timers.push(window.setTimeout(() => showcase?.moment('headline-in'), 1300))
+    timers.push(window.setTimeout(() => showcase?.moment('illustration-done'), 4000))
     return () => timers.forEach(window.clearTimeout)
-  }, [stage])
+  }, [showcase])
   return (
     <section className="hero">
       <div className="hero-copy">

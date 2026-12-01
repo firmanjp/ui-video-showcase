@@ -5,6 +5,10 @@ lanczos. `social` and `x` encode H.264 with libx264 `-preset slow -tune film -aq
 `+faststart` (plays before it has fully downloaded). `web` first writes a lossless 1080p master, then
 encodes AV1 and H.264 from it (see below). Encoding uses `ffmpeg-static`, so nothing else to install.
 
+Files go to `recordings/showcase/` (`out` in `showcase.config.json`, or `--out`). An existing file is
+never replaced without a yes: in a terminal `render.mjs` asks, elsewhere it stops and lists the files.
+`--overwrite` replaces them; `--name <file>` writes new ones next to them.
+
 | Preset | For | Files |
 |---|---|---|
 | `social` (alias `default`) | LinkedIn, Instagram, YouTube, Slack, decks | `<id>.mp4`, `<id>-master.mp4` |
@@ -36,12 +40,12 @@ For product pages and landing pages: small files that autoplay muted, loop, and 
 Pick `social` / `x` for uploading to platforms (they re-encode), `web` for files you host yourself.
 
 ```bash
-npm run render:video -- --stage hero --preset web            # 60fps, seamless loop
-npm run render:video -- --stage hero --preset web --fps 30   # ~20% smaller
-npm run render:video -- --stage hero --preset web --no-loop  # plays the close shot instead
+npm run render:video -- --showcase hero --preset web            # 60fps, seamless loop
+npm run render:video -- --showcase hero --preset web --fps 30   # ~20% smaller
+npm run render:video -- --showcase hero --preset web --no-loop  # plays the close shot instead
 ```
 
-Output: one folder per render, `recordings/<id>-web/`:
+Output: one folder per render, `recordings/showcase/<id>-web/`:
 
 | File | What |
 |---|---|
@@ -67,7 +71,7 @@ else 720p.
 **Poster.** The first frame as WebP (10–30 KB), shown until the video plays, so there's never an
 empty or black box. With reduced motion it's all that shows.
 
-**Loop.** On by default: the shot list ends on the opening framing (the stage's Loop back shot, see
+**Loop.** On by default: the shot list ends on the opening framing (the showcase's Loop back shot, see
 camera.md), and the last 0.5s crossfades into the first frames, ending fully on them, so content that
 changed during the video dissolves instead of jumping. Measured on the demo, the step across the
 loop point is the size of an ordinary frame step (SSIM 0.993–0.997 vs 0.994–0.999 around it).
@@ -105,7 +109,7 @@ or large gradients, check one frame at 1:1 and lower the CRFs in `WEB` if needed
 steps: visible bands. Grain on top hides them only until the platform re-encodes, then it turns into
 blocky noise and costs bitrate. So:
 
-- The stage adds no gradients (no vignette, no fades to black).
+- The showcase adds no gradients (no vignette, no fades to black).
 - If the design itself has a large dark gradient that bands, **dither it at the source**: add ±1 code
   value of static noise inside the gradient (a tiny tiled noise image or an SVG `feTurbulence` at low
   opacity, blended over the gradient only). Static, so it compresses well.

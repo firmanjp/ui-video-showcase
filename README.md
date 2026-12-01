@@ -60,22 +60,27 @@ Restart Claude Code afterwards. That's it.
 1. **Open Claude Code in your project.** In the terminal, go to your website's folder and type `claude`
    (or open the folder in the Claude desktop app).
 2. **Ask for a video.** For example: *"Make a showcase video of my pricing section."*
-   The first time, Claude sets things up in your project (a small `src/stage` folder and a render
-   script) and installs two helper tools: Playwright (a browser that runs without a window) and
-   ffmpeg (which makes the video file).
+   The first time, Claude sets things up in your project: a small `src/showcase` folder, a render
+   script and a settings file, `showcase.config.json`. It also adds two helper tools if your project
+   doesn't have them yet: Playwright (a browser that runs without a window) and ffmpeg (which makes
+   the video file). If your project already uses one of these names, Claude picks another one and
+   tells you, so nothing you already have is replaced.
 3. **Pick a style.** Claude suggests a style that suits your section and asks where the camera
    should start. Pick one of the four styles below, or describe what you want in your own words.
+   For a hero, the order follows the hero's own animation, so Claude asks whether to open on the
+   whole hero or straight on its first part instead.
 4. **Preview.** Claude starts your website and gives you a link like
-   `http://localhost:5173/?stage=pricing`. Open it in your browser to watch the camera move.
+   `http://localhost:5173/?showcase=pricing`. Open it in your browser to watch the camera move.
    Press **R** to replay. A wide browser window (16:9) looks most like the final video.
 5. **Adjust.** Tell Claude what to change, in plain words: *"slower"*, *"less tilt"*,
    *"start on the right card"*, *"stay longer on the chart"*. Preview again.
 6. **Render.** Say *"render it"*. Claude makes the video. A 15-second video takes about a minute
    or two.
 
-**Where are my videos?** In a `recordings` folder inside your project, for example
-`recordings/pricing.mp4`, or `recordings/pricing-web/` for a web version. Claude also tells you the
-exact file names when it's done.
+**Where are my videos?** In a `recordings/showcase` folder inside your project, for example
+`recordings/showcase/pricing.mp4`, or `recordings/showcase/pricing-web/` for a web version. Claude
+also tells you the exact file names when it's done. A new video never replaces one that's already
+there: Claude asks you first.
 
 ## 5. Example requests
 
@@ -94,8 +99,8 @@ Copy any of these and change the details:
 - *"Make a web version of the pricing video, 30 frames per second so the files are smaller."*
 - *"Make a web version that doesn't loop."*
 - *"Make a self-playing demo of the home screen with a fake cursor that taps through Search, Filters
-  and Save, only on the stage. Then make a Showcase video of it."*
-- *"Add the video from ~/projects/app/recordings/hero-web to this landing page, in place of the
+  and Save, only in the video. Then make a Showcase video of it."*
+- *"Add the video from ~/projects/app/recordings/showcase/hero-web to this landing page, in place of the
   16:9 placeholder."*
 
 ## 6. Camera cheat sheet
@@ -199,13 +204,13 @@ pages opened that way differently, so the video may not load, loop or pause like
 ### Showing an interaction
 
 Want a video of your app being used, like someone tapping through a screen? The skill moves the
-camera, but it doesn't click or type for you. The interaction has to play by itself on the stage.
+camera, but it doesn't click or type for you. The interaction has to play by itself in the video.
 
-Claude can build that for you. It runs only on the video stage, so your real website doesn't change.
+Claude can build that for you. It runs only on the video page, so your real website doesn't change.
 For example:
 
 - *"Make a self-playing demo of the home screen with a fake cursor that taps through Search,
-  Filters and Save, only on the stage."*
+  Filters and Save, only in the video."*
 
 Then ask for the video as usual.
 
@@ -215,20 +220,21 @@ Often the product and the marketing website are two separate projects. That's fi
 
 1. Open Claude Code in the **product** project and make the video with the `web` preset.
 2. Open Claude Code in the **website** project and ask it to add the video, for example:
-   *"Add the video from ~/projects/app/recordings/hero-web to the landing page. Replace the 16:9
+   *"Add the video from ~/projects/app/recordings/showcase/hero-web to the landing page. Replace the 16:9
    placeholder under the headline."*
 
 Claude copies the `hero-web` folder into the website and adds the video in place of the placeholder.
 
 ### Working in a team or client repo
 
-The first time, the skill adds a few files to the project: a `src/stage` folder (the video stage)
-and a render script, plus two helper tools. They only run on your computer and never show on the
-live site, but your teammates or client will see them in the code. Two easy options:
+The first time, the skill adds a few files to the project: a `src/showcase` folder (the video page)
+a render script and a settings file, plus two helper tools if the project doesn't have them yet.
+They only run on your computer and never show on the live site, but your teammates or client will
+see them in the code. Two easy options:
 
 - **Make the video on a separate branch** (a copy of the code where you can try things without
   touching the main version). Ask Claude: *"Make a new branch for the video work."*
-- **Remove the kit when you're done.** Ask Claude: *"Remove the video stage kit from this project,
+- **Remove the kit when you're done.** Ask Claude: *"Remove the video showcase kit from this project,
   but keep the videos."*
 
 ## 9. Troubleshooting
@@ -240,10 +246,23 @@ Open the preview link in your browser and tell Claude what you see there.
 *"the camera waits too long on the chart card"*. It will check the signal for that part.
 
 **My cards don't animate in the video.** Many cards only animate when you hover over them. Ask Claude
-to make them play on the video stage. Your real website keeps working the same way.
+to make them play on the video page. Your real website keeps working the same way.
+
+**My section stops or never starts in the video.** Many sections start when you scroll to them, or
+pause when they leave the screen. When the camera zooms in, parts of the section leave the screen.
+Ask Claude to *"make the section count as visible in the video"*. Your real website keeps working
+the same way.
+
+**The animation is already over when the camera gets there.** The camera first shows the whole
+section, then glides to the first part (about 3 seconds in the Showcase style). Ask Claude to
+*"start the hero's animation when the camera arrives"*, or to *"open straight on the first part"*.
 
 **A line or border looks blurry between cards.** Shared borders get blurred with the cards. Ask
-Claude to *"draw the grid lines above the cards on the stage"*.
+Claude to *"draw the grid lines above the cards in the video"*.
+
+**The render stops and lists files that "already exist".** A video with that name is already there,
+and Claude never replaces a video without asking. Say *"replace it"*, or *"keep both"* to get a new
+file name.
 
 **The render stops with "No server answered".** Your website's preview server isn't running. Ask
 Claude to start it, or to render with the server included.
@@ -255,7 +274,10 @@ to load the first page. The render already retries once; if it still fails, run 
 Ask Claude to *"add dithering to the gradient"* (a tiny bit of invisible noise that hides the stripes).
 
 **The animation in the video doesn't match my website.** Ask Claude to compare the preview with the
-website. Sometimes a card's own animation has a small bug that only shows on the video stage.
+website. Sometimes a card's own animation has a small bug that only shows on the video page.
+
+**I want to see what the camera aims at.** Ask Claude for the debug view: the preview link with
+`&debug=1` at the end draws a box around every part the camera visits, with its name.
 
 ## 10. How to update
 
@@ -268,6 +290,11 @@ cd ~/.claude/skills/ui-video-showcase && git pull
 **Installed with the ZIP?** Download the ZIP again, and replace the old `ui-video-showcase` folder
 with the new one.
 
+**Updating from version 1?** Version 2 renamed the kit from "stage" to "showcase". After updating
+the skill, ask Claude in each project that uses it: *"Upgrade the video showcase kit to version 2."*
+The preview link changes from `?stage=` to `?showcase=`, and new videos go to
+`recordings/showcase/`. See [CHANGELOG.md](CHANGELOG.md).
+
 **Get told about new versions:** on this project's GitHub page, click **Watch**, then **Custom**, tick
 **Releases**, and click **Apply**. GitHub will email you when a new version comes out. What changed
 in each version is in [CHANGELOG.md](CHANGELOG.md).
@@ -276,10 +303,16 @@ in each version is in [CHANGELOG.md](CHANGELOG.md).
 
 - `SKILL.md`: the workflow Claude follows. `references/`: camera numbers and presets, depth of field,
   story beats (`storyDone`, timeline moments), encoding, pitfalls.
-- `templates/stage/`: the React stage kit copied into a project. `scripts/render.mjs`: the renderer
+- `templates/showcase/`: the React kit copied into a project. `templates/example.shots.ts`: a shot
+  list to start from (not copied). `scripts/install.mjs`: installs or updates the kit, picks free
+  names, writes `showcase.config.json`, checks the packages. `scripts/render.mjs`: the renderer
   (Playwright fake clock, frozen CDP animation timeline, 2× capture, lanczos downscale, ffmpeg-static).
 - `examples/demo/`: a Vite + React app with the kit installed. `cd examples/demo && npm install && npm run dev`,
-  then open `/?stage=features-elegant`, `/?stage=features-bold` or `/?stage=hero`.
-  Render: `npm run render:video -- --stage hero --url http://localhost:5173/`.
+  then open `/?showcase=features-elegant`, `/?showcase=features-bold` or `/?showcase=hero`.
+  Render: `npm run render:video -- --showcase hero --url http://localhost:5173/`.
+- `tests/collisions.mjs`: installs the kit into a copy of `tests/collision-fixture/project` (a project
+  that already has its own `src/stage/`, `?stage=`, a global `Window.__stage`, a `src/showcase/`
+  folder, videos and pinned packages), typechecks, builds and films a hero with a delayed timeline.
+  Run `node tests/collisions.mjs` after `npm install` in `examples/demo` (it borrows its packages).
 
 MIT license. The demo uses Space Grotesk (SIL Open Font License).

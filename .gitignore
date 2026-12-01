@@ -4,3 +4,6 @@ recordings/
 .DS_Store
 *.log
 *.tsbuildinfo
+
+# The collision test fixture keeps its existing "videos" on purpose.
+!tests/collision-fixture/project/recordings/

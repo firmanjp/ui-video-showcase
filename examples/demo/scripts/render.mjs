@@ -1,22 +1,28 @@
 #!/usr/bin/env node
 /**
- * Renders a stage (`<url>?stage=<id>`) to MP4, frame by frame, on a controlled clock.
- * Framework-agnostic: it only needs a page that exposes `window.__stage` (templates/stage/Stage.tsx).
+ * ui-video-showcase: renders a showcase (`<url>?showcase=<id>`) to MP4, frame by frame, on a controlled clock.
+ * Framework-agnostic: it only needs a page that exposes `window.__showcase` (templates/showcase/Showcase.tsx).
  *
- *   node render.mjs --stage features                                 (dev server already running on :5173)
- *   node render.mjs --stage hero --preset x --url http://localhost:3000/
- *   node render.mjs --stage features --serve "npm run dev" --out recordings
+ *   node render.mjs --showcase features                              (dev server already running on :5173)
+ *   node render.mjs --showcase hero --preset x --url http://localhost:3000/
+ *   node render.mjs --showcase features --serve "npm run dev"
+ *
+ * Settings shared with the kit come from showcase.config.json in the current folder (the project root):
+ * the URL parameter (`param`), the window handle (`handle`) and the output folder (`out`).
  *
  * Options
- *   --stage <id>      stage id (required)
+ *   --showcase <id>   showcase id (required; `--stage` still works)
  *   --preset <name>   social | x | web                              (default: social; `default` = social)
  *   --fps <n>         web only: 60 or 30                              (default: 60)
  *   --no-loop         web only: no seamless loop                      (default: loop on for web)
  *   --keep-master     web only: keep the lossless 1080p master (<name>-master.mkv) in the folder
- *   --url <url>       page that hosts the stage                       (default: http://localhost:5173/)
- *   --out <dir>       output folder, relative to the current folder   (default: recordings)
+ *   --url <url>       page that hosts the showcase                    (default: http://localhost:5173/)
+ *   --param <name>    URL parameter that opens a showcase             (default: config `param`, else showcase)
+ *   --out <dir>       output folder, relative to the current folder   (default: config `out`, else recordings/showcase)
+ *   --overwrite       replace existing output files (otherwise: asks in a terminal, stops elsewhere)
+ *   --config <file>   settings file                                   (default: showcase.config.json)
  *   --serve "<cmd>"   start the dev server with this command first, stop it at the end
- *   --name <file>     output base name                                (default: the stage id)
+ *   --name <file>     output base name                                (default: the showcase id)
  *   --timeout <s>     page load timeout per attempt, seconds          (default: 60)
  *
  * How it works
@@ -37,14 +43,15 @@
  *            <name>-1080.mp4,  <name>-720.mp4    H.264 High 8-bit, fallback (Safari without AV1)
  *            <name>-poster-1080.webp, -720.webp  the first frame, shown before the video loads
  *            embed.html, <Name>Video.tsx         lazy-loading, reduced-motion-aware embed
- *            No audio track; 2s keyframes; seamless loop on by default (the stage's Loop back shot,
+ *            No audio track; 2s keyframes; seamless loop on by default (the showcase's Loop back shot,
  *            then the last 0.5s crossfades into the first, so the loop point is invisible).
  *
- * Dependencies (playwright, ffmpeg-static) are loaded from the project in the current folder first,
- * then from next to this script.
+ * Dependencies (playwright 1.45 or later, ffmpeg-static) are loaded from the project in the current
+ * folder first, then from next to this script.
  */
 import { spawn } from 'node:child_process'
-import { mkdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { createInterface } from 'node:readline/promises'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -70,7 +77,7 @@ const WEB = {
   h264: { crf: { 1080: 22, 720: 21 }, maxrate: { 1080: '6M', 720: '4M' } },
   /** Keyframe every 2s: quick seeks and a clean restart at the loop point. */
   gopSeconds: 2,
-  /** Crossfade of the loop point, ms (the stage holds still at least this long, LOOP in camera.ts). */
+  /** Crossfade of the loop point, ms (the showcase holds still at least this long, LOOP in camera.ts). */
   loopFade: 500,
   posterQuality: 90,
 }
@@ -99,19 +106,22 @@ const PRESETS = {
 
 // ---------------------------------------------------------------------------------------------- args
 const args = parseArgs(process.argv.slice(2))
-const stageId = args.stage
+const project = readConfig(args.config)
+const showcaseId = args.showcase ?? args.stage
+const param = args.param ?? project.param ?? 'showcase'
+const handle = project.handle ?? '__showcase'
 /** Old names that still work. */
 const ALIASES = { default: 'social' }
 const presetName = ALIASES[args.preset] ?? args.preset ?? 'social'
 const preset = PRESETS[presetName]
-if (!stageId || !preset || args.help) {
+if (!showcaseId || !preset || args.help) {
   console.error(
-    'Usage: node render.mjs --stage <id> [--preset social|x|web] [--fps 60|30] [--no-loop] [--url http://localhost:5173/] [--out recordings] [--serve "npm run dev"]',
+    'Usage: node render.mjs --showcase <id> [--preset social|x|web] [--fps 60|30] [--no-loop] [--url http://localhost:5173/] [--param showcase] [--out recordings/showcase] [--overwrite] [--serve "npm run dev"]',
   )
-  process.exit(stageId && !preset ? 1 : args.help ? 0 : 1)
+  process.exit(showcaseId && !preset ? 1 : args.help ? 0 : 1)
 }
 const baseUrl = args.url ?? 'http://localhost:5173/'
-const outDir = path.resolve(args.out ?? 'recordings')
+const outDir = path.resolve(args.out ?? project.out ?? 'recordings/showcase')
 const loadTimeout = Number(args.timeout ?? 60) * 1000
 const isWeb = Boolean(preset.web)
 const FPS = isWeb ? Number(args.fps ?? 60) : preset.fps
@@ -120,17 +130,19 @@ if (isWeb && FPS !== 60 && FPS !== 30) {
   process.exit(1)
 }
 const FRAME_MS = 1000 / FPS
-const baseName = args.name ?? stageId
+const baseName = args.name ?? showcaseId
 const outputs = preset.outputs(baseName).map((o) => ({ ...o, path: path.join(outDir, o.file) }))
 const shown = (p) => (path.relative(process.cwd(), p).startsWith('..') ? p : path.relative(process.cwd(), p))
 const webDir = path.join(outDir, `${baseName}-web`)
 const outNames = isWeb ? `${shown(webDir)}/` : outputs.map((o) => shown(o.path)).join(', ')
+await confirmOverwrite(isWeb ? [webDir] : outputs.map((o) => o.path))
 mkdirSync(isWeb ? webDir : outDir, { recursive: true })
 /** web: seamless loop unless --no-loop. Other presets: the shot list decides (no URL override). */
 const loopParam = isWeb ? (args['no-loop'] ? '0' : '1') : null
 
 const playwright = await load('playwright')
 const chromium = playwright.chromium ?? playwright.default.chromium
+checkPlaywright()
 const ffmpegStatic = await load('ffmpeg-static')
 const ffmpegPath = ffmpegStatic.default ?? ffmpegStatic
 
@@ -157,20 +169,20 @@ let ffmpeg
 let ffmpegDone
 try {
   await waitForServer(baseUrl, 120_000)
-  const stageUrl = withStage(baseUrl, stageId, loopParam)
+  const showcaseUrl = withShowcase(baseUrl, showcaseId, loopParam)
 
   // Robust load: a cold dev server can take a long time on its first request (dependency
   // pre-bundling, first compile). Try twice with a fresh page before giving up.
   let page
   for (let attempt = 1; ; attempt++) {
-    page = await openStage(stageUrl)
+    page = await openShowcase(showcaseUrl)
     try {
-      await page.goto(stageUrl, { waitUntil: 'load', timeout: loadTimeout })
-      await page.waitForFunction(() => window.__stage?.ready === true, null, { timeout: loadTimeout })
+      await page.goto(showcaseUrl, { waitUntil: 'load', timeout: loadTimeout })
+      await page.waitForFunction((h) => window[h]?.ready === true, handle, { timeout: loadTimeout })
       break
     } catch (err) {
       await page.close()
-      if (attempt >= 2) throw new Error(`The stage did not load at ${stageUrl}: ${err.message.split('\n')[0]}`)
+      if (attempt >= 2) throw new Error(`The showcase did not load at ${showcaseUrl}: ${err.message.split('\n')[0]}`)
       console.log(`Page load attempt ${attempt} failed (${err.message.split('\n')[0]}). Retrying once…`)
     }
   }
@@ -181,13 +193,13 @@ try {
 
   const now = await page.evaluate(() => Date.now())
   await page.clock.pauseAt(now + 100)
-  await page.evaluate(() => {
+  await page.evaluate((h) => {
     window.__renderSync = { last: performance.now(), seen: new WeakSet() }
-    window.__stage.start()
-  })
+    window[h].start()
+  }, handle)
 
-  const planned = await page.evaluate(() => window.__stage.status().total)
-  console.log(`Rendering ${stageId}: ~${(planned / 1000).toFixed(1)}s planned (grows while a part's story runs long) at ${FPS}fps (${presetName}) → ${outNames}`)
+  const planned = await page.evaluate((h) => window[h].status().total, handle)
+  console.log(`Rendering ${showcaseId}: ~${(planned / 1000).toFixed(1)}s planned (grows while a part's story runs long) at ${FPS}fps (${presetName}) → ${outNames}`)
 
   const capture = isWeb
     ? [
@@ -222,7 +234,7 @@ try {
     // runFor rounds to whole ms (1000/60 would run as 17ms, 2% fast): step to the rounded cumulative
     // frame time instead, 16/17ms steps, never more than 0.5ms off true time.
     if (i > 0) await page.clock.runFor(Math.round((i * 1000) / FPS) - Math.round(((i - 1) * 1000) / FPS))
-    const status = await page.evaluate(syncFrame)
+    const status = await page.evaluate(syncFrame, handle)
     if (status.t >= status.total) break
     total = Math.max(i + 1, Math.ceil(status.total / FRAME_MS))
     const { data } = await cdp.send('Page.captureScreenshot', { format: 'png', optimizeForSpeed: true })
@@ -235,8 +247,8 @@ try {
     if (process.stdout.isTTY) process.stdout.write(`\r${line}   `)
     else if (frames % Math.max(1, Math.round(total / 10)) === 0) console.log(line)
   }
-  const timeline = await page.evaluate(() => window.__stage.timeline())
-  const loop = await page.evaluate(() => window.__stage.loop === true)
+  const timeline = await page.evaluate((h) => window[h].timeline(), handle)
+  const loop = await page.evaluate((h) => window[h].loop === true, handle)
   ffmpeg.stdin.end()
   await ffmpegDone
   if (process.stdout.isTTY) process.stdout.write('\n')
@@ -264,7 +276,7 @@ try {
 // ---------------------------------------------------------------------------------------------- helpers
 
 /** A fresh page with the fake clock and seeded Math.random installed before any page script runs. */
-async function openStage() {
+async function openShowcase() {
   const context = await browser.newContext({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: SCALE })
   const page = await context.newPage()
   page.on('pageerror', (err) => console.error('[page]', err.message))
@@ -300,9 +312,9 @@ async function waitForServer(url, timeout) {
   }
 }
 
-function withStage(url, id, loop) {
+function withShowcase(url, id, loop) {
   const u = new URL(url)
-  u.searchParams.set('stage', id)
+  u.searchParams.set(param, id)
   if (loop !== null) u.searchParams.set('loop', loop)
   return u.toString()
 }
@@ -316,8 +328,63 @@ async function load(name) {
       return await import(pathToFileURL(resolved).href)
     } catch {}
   }
-  console.error(`Missing dependency "${name}". In your project run: npm install -D playwright ffmpeg-static && npx playwright install chromium`)
+  console.error(
+    `Missing dependency "${name}". Install only what is missing, at a version that fits the project (the skill's ` +
+      `scripts/install.mjs prints the exact command), e.g. npm install -D ${name}` +
+      (name === 'playwright' ? ' && npx playwright install chromium' : ''),
+  )
   process.exit(1)
+}
+
+/** page.clock (the fake clock) came in Playwright 1.45. */
+function checkPlaywright() {
+  for (const base of [path.join(process.cwd(), 'package.json'), fileURLToPath(import.meta.url)]) {
+    try {
+      const pkg = createRequire(base)('playwright/package.json')
+      const [major, minor] = pkg.version.split('.').map(Number)
+      if (major === 1 && minor < 45) {
+        console.error(`Playwright ${pkg.version} is too old: rendering needs 1.45 or later (page.clock). Upgrade it in the project, or ask before changing a pinned version.`)
+        process.exit(1)
+      }
+      return
+    } catch {}
+  }
+}
+
+/** showcase.config.json (or --config): the settings the kit and this script share. */
+function readConfig(file) {
+  const target = path.resolve(file ?? 'showcase.config.json')
+  if (!existsSync(target)) {
+    if (file) {
+      console.error(`No settings file at ${target}.`)
+      process.exit(1)
+    }
+    return {}
+  }
+  try {
+    return JSON.parse(readFileSync(target, 'utf8'))
+  } catch (err) {
+    console.error(`Could not read ${target}: ${err.message}`)
+    process.exit(1)
+  }
+}
+
+/** Never replace a video without a yes: --overwrite, or an answer in a terminal. */
+async function confirmOverwrite(paths) {
+  const existing = paths.filter((p) => existsSync(p))
+  if (!existing.length || args.overwrite) return
+  const list = existing.map((p) => `  ${shown(p)}`).join('\n')
+  if (!process.stdin.isTTY) {
+    console.error(`These files already exist:\n${list}\nNothing was rendered. Pass --overwrite to replace them, or --name <file> to write new ones.`)
+    process.exit(1)
+  }
+  const rl = createInterface({ input: process.stdin, output: process.stdout })
+  const answer = await rl.question(`These files already exist:\n${list}\nReplace them? [y/N] `)
+  rl.close()
+  if (!/^y(es)?$/i.test(answer.trim())) {
+    console.log('Nothing was rendered. Use --name <file> to write new files.')
+    process.exit(0)
+  }
 }
 
 function parseArgs(list) {
@@ -325,8 +392,8 @@ function parseArgs(list) {
   for (let i = 0; i < list.length; i++) {
     const a = list[i]
     if (!a.startsWith('--')) {
-      // Positional form: <stage> [preset]
-      if (!out.stage) out.stage = a
+      // Positional form: <showcase> [preset]
+      if (!out.showcase) out.showcase = a
       else if (!out.preset) out.preset = a
       continue
     }
@@ -348,9 +415,9 @@ function clock(seconds) {
 
 /**
  * Runs in the page after each clock step: let React settle, pose the camera, step every animation.
- * Returns the stage's status.
+ * Returns the showcase's status.
  */
-async function syncFrame() {
+async function syncFrame(handle) {
   // React schedules work on MessageChannel (real time, not the fake clock): drain a few rounds.
   const tick = () =>
     new Promise((resolve) => {
@@ -359,7 +426,7 @@ async function syncFrame() {
       channel.port2.postMessage(0)
     })
   for (let i = 0; i < 3; i++) await tick()
-  window.__stage.frame()
+  window[handle].frame()
   for (let i = 0; i < 3; i++) await tick()
 
   // Step every running animation by the clock's delta, from its own current time. Libraries that pin
@@ -380,7 +447,7 @@ async function syncFrame() {
     animation.currentTime = current + delta * animation.playbackRate
   }
   await tick()
-  return window.__stage.status()
+  return window[handle].status()
 }
 
 // ---------------------------------------------------------------------------------------------- web

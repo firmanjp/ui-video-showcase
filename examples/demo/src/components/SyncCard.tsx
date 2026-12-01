@@ -1,5 +1,5 @@
 import { usePlay, useSteps } from '../hooks/usePlay'
-import { useStageCard } from '../stage/context'
+import { useShowcaseCard } from '../showcase/context'
 
 const R = 46
 const C = 2 * Math.PI * R
@@ -7,9 +7,9 @@ const C = 2 * Math.PI * R
 /** A ring fills in four pushes, then shows "Synced". Story: the "Synced" label is in. */
 export default function SyncCard() {
   const { ref, play } = usePlay<HTMLElement>()
-  const stage = useStageCard() // null on the website
+  const showcase = useShowcaseCard() // null on the website
   // Story beat: "Synced" is in.
-  const step = useSteps(play, [300, 450, 450, 450, 500], 1800, () => stage?.storyDone())
+  const step = useSteps(play, [300, 450, 450, 450, 500], 1800, () => showcase?.storyDone())
   const progress = Math.min(step, 4) / 4
   return (
     <article ref={ref} className="card">

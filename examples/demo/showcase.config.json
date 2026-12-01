@@ -1,0 +1,8 @@
+{
+  "folder": "src/showcase",
+  "param": "showcase",
+  "handle": "__showcase",
+  "out": "recordings/showcase",
+  "render": "scripts/render.mjs",
+  "script": "render:video"
+}

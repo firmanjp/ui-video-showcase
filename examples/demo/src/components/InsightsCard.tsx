@@ -1,14 +1,14 @@
 import { usePlay, useSteps } from '../hooks/usePlay'
-import { useStageCard } from '../stage/context'
+import { useShowcaseCard } from '../showcase/context'
 
 const BARS = [38, 62, 48, 80, 66, 94]
 
 /** Bars grow one by one. Story: the last (tallest) bar is up. */
 export default function InsightsCard() {
   const { ref, play } = usePlay<HTMLElement>()
-  const stage = useStageCard() // null on the website
+  const showcase = useShowcaseCard() // null on the website
   // Story beat: the last bar is up.
-  const step = useSteps(play, [300, 260, 260, 260, 260, 260], 1800, () => stage?.storyDone())
+  const step = useSteps(play, [300, 260, 260, 260, 260, 260], 1800, () => showcase?.storyDone())
   return (
     <article ref={ref} className="card">
       <div className="card-visual chart">

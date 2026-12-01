@@ -1,0 +1,70 @@
+.hero {
+  position: relative;
+  height: 900px;
+  background: #0b0d10;
+  color: #fff;
+  font-family: system-ui, sans-serif;
+  overflow: hidden;
+}
+.hero-title {
+  position: absolute;
+  top: 120px;
+  left: 120px;
+  margin: 0;
+  font-size: 64px;
+  line-height: 72px;
+  font-weight: 600;
+}
+.hero-sub {
+  position: absolute;
+  top: 280px;
+  left: 120px;
+  margin: 0;
+  font-size: 22px;
+  color: #9aa3ad;
+}
+.hero-title,
+.hero-sub {
+  opacity: 0;
+  transition: opacity 600ms ease-out;
+}
+.hero[data-started] .hero-title,
+.hero[data-started] .hero-sub {
+  opacity: 1;
+}
+.hero-nodes {
+  position: absolute;
+  top: 440px;
+  left: 120px;
+  display: flex;
+  gap: 40px;
+}
+.hero-node {
+  width: 200px;
+  height: 120px;
+  border-radius: 16px;
+  border: 2px solid #2e333a;
+  background: #13161b;
+  transition: background-color 300ms ease-out, border-color 300ms ease-out, transform 300ms ease-out;
+}
+.hero-node[data-lit] {
+  background: #1f50ea;
+  border-color: #6d8bff;
+  transform: scale(1.04);
+}
+.hero-badge {
+  position: absolute;
+  top: 800px;
+  left: 1100px;
+  padding: 14px 22px;
+  border-radius: 999px;
+  background: #1f50ea;
+  font-size: 22px;
+  opacity: 0;
+  transform: scale(0.8);
+  transition: opacity 400ms ease-out, transform 400ms ease-out;
+}
+.hero-badge[data-in] {
+  opacity: 1;
+  transform: none;
+}

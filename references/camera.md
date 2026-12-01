@@ -1,8 +1,8 @@
 # Camera
 
-Every number lives in one place: `LEVELS` in `src/stage/camera.ts`. A stage's `plan.style` picks
-levels; the stage turns them into shots once the section is measured (`planShots`). Change a level
-there to change the look of every stage that uses it; change a stage's `style` to change one stage.
+Every number lives in one place: `LEVELS` in `<kit folder>/camera.ts`. A showcase's `plan.style` picks
+levels; the showcase turns them into shots once the section is measured (`planShots`). Change a level
+there to change the look of every showcase that uses it; change a showcase's `style` to change one showcase.
 
 ## Knobs and levels
 
@@ -58,7 +58,7 @@ the still hold, so content dissolves instead of jumping. See encoding.md.
 
 - On by default for `--preset web` (the renderer adds `?loop=1`); `--no-loop` turns it off.
 - `loop: true` in a plan turns it on for every preset; `?loop=0` / `?loop=1` in the preview URL
-  overrides the plan. Preview a loop at `/?stage=<id>&loop=1`.
+  overrides the plan. Preview a loop at `/?showcase=<id>&loop=1`.
 - `close` is ignored while looping. `plan.edit` runs before the Loop back shot is added, so the loop
   returns to the edited first shot.
 - Works with any opening: a flat open loops on the full view, a detail open loops on the first part.
@@ -97,7 +97,7 @@ Apply the smallest change that matches the request, re-preview, and say what cha
 
 ## Planning a path
 
-**Grids (order: 'auto').** The stage groups targets into rows (centres within half a card height),
+**Grids (order: 'auto').** The showcase groups targets into rows (centres within half a card height),
 orders rows from the top (or bottom), and walks each row from the start side. Zig-zag turns back on
 every row, so the camera never jumps across the frame. For a 2×3 grid from top-left zig-zag:
 1 → 2 → 3 ↓ 6 → 5 → 4. For a single row, in-order and zig-zag are the same: change `start` to mirror it.
@@ -110,6 +110,11 @@ Two styles of the same grid should differ in more than one knob: e.g. Elegant fr
 for its story, pull back. For a hero with a timeline, use `order: 'as-written'` and list the parts in
 the order the timeline reveals them (headline → illustration → CTA), each waiting for a moment (see
 story-beats.md). Keep the tilt at subtle or medium on text-heavy heroes: steep angles hurt reading.
+With `order: 'as-written'`, `start` no longer orders anything: it only picks the side the tilt comes
+from (right mirrors rotateY and rotateZ, bottom flips rotateX). A flat opening means the camera lands
+on the first part only after the opening and a glide (`useShowcase().arrival`: 3.3s for Showcase):
+delay the timeline to match (`section: { delay: 'arrival' }`) or open on the detail. See
+story-beats.md → The camera arrives later than t = 0.
 
 **Big or tall sections.** The flat full view fits the whole section; on a very tall section that is
 small. Use `open: 'detail'`, or an extra region target (e.g. the top half) as the first step.

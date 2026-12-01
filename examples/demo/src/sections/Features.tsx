@@ -1,7 +1,7 @@
 import InsightsCard from '../components/InsightsCard'
 import SyncCard from '../components/SyncCard'
 import TasksCard from '../components/TasksCard'
-import StageSlot from '../stage/StageSlot'
+import ShowcaseSlot from '../showcase/ShowcaseSlot'
 
 export default function Features() {
   return (
@@ -11,15 +11,15 @@ export default function Features() {
         <h2>Everything your team needs</h2>
       </header>
       <div className="grid">
-        <StageSlot id="insights">
+        <ShowcaseSlot id="insights">
           <InsightsCard />
-        </StageSlot>
-        <StageSlot id="tasks">
+        </ShowcaseSlot>
+        <ShowcaseSlot id="tasks">
           <TasksCard />
-        </StageSlot>
-        <StageSlot id="sync">
+        </ShowcaseSlot>
+        <ShowcaseSlot id="sync">
           <SyncCard />
-        </StageSlot>
+        </ShowcaseSlot>
       </div>
     </section>
   )
