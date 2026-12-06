@@ -42,7 +42,16 @@ These are small GIF previews. The real videos are sharp 1920×1080 MP4 files at 
 
 ## 3. Install
 
-Run this once in your terminal:
+**One command.** Run this once in your terminal:
+
+```bash
+npx skills add firmanjp/ui-video-showcase -g -a claude-code
+```
+
+It uses [skills](https://github.com/vercel-labs/skills), a small installer for agent skills, and
+puts the skill in `~/.claude/skills/ui-video-showcase`. You only need Node.js.
+
+**With git.** If you'd rather have a git copy you can `git pull`:
 
 ```bash
 git clone https://github.com/firmanjp/ui-video-showcase ~/.claude/skills/ui-video-showcase
@@ -289,7 +298,16 @@ website. Sometimes a card's own animation has a small bug that only shows on the
 
 ## 10. How to update
 
-New versions add features and fix problems. To get the latest version, run this in your terminal:
+New versions add features and fix problems. To get the latest version, run the command that
+matches how you installed it.
+
+**Installed with one command (`npx skills add`):**
+
+```bash
+npx skills update ui-video-showcase -g
+```
+
+**Installed with git:**
 
 ```bash
 cd ~/.claude/skills/ui-video-showcase && git pull
