@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Collision test (real project test #1, bento-animation): installs the kit into a copy of
+ * Collision test (modelled on a real project): installs the kit into a copy of
  * tests/collision-fixture/project, which already has
  *   - its own src/stage/ and a `?stage=` route (App.tsx),
  *   - a global `Window.__stage` type (src/stage/Stage.tsx),

@@ -90,7 +90,7 @@ first tour step. Anything the timeline does before that happens off camera, or f
 (Speed factors scale both: `movement: ['normal', 0.8]` → 4.1s.) The showcase logs it on start:
 `[showcase] camera arrives on the first tour step at 3.30s`.
 
-In real project test #1 (a hero whose network draws in at once, Showcase style, flat opening), the
+In a real project (a hero whose network draws in at once, Showcase style, flat opening), the
 draw was over before the camera landed on it. Two fixes, both showcase-only:
 
 1. **Delay the timeline**: in the showcase's config,

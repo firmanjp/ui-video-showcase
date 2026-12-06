@@ -35,7 +35,7 @@ between the preview and the render. If a story beat depends on randomness, its l
 Sections often start when they scroll into view, or pause their animations while off screen, with an
 IntersectionObserver (directly, in a script, or through a library). On the showcase the camera's 3D
 zoom pushes parts of the section outside the window: the observer reports them as off screen, and
-the section pauses mid-shot or never starts. In real project test #1, a hero's network paused as soon
+the section pauses mid-shot or never starts. In a real project, a hero's network paused as soon
 as the camera zoomed into its header.
 
 On the showcase everything in the section counts as in view. Use the kit's helpers instead of a

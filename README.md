@@ -237,6 +237,14 @@ see them in the code. Two easy options:
 - **Remove the kit when you're done.** Ask Claude: *"Remove the video showcase kit from this project,
   but keep the videos."*
 
+### Known issues
+
+- **Faint box around the focused part in heroes.** With focus blur on a hero, a slightly lighter box
+  can show around the part in focus.
+- **Short pause in Chrome at each loop.** When a web video loops, Chrome can hold 2–3 frames before
+  it starts again.
+- **16:9 only, for now.** Square and vertical videos aren't supported yet.
+
 ## 9. Troubleshooting
 
 **The video is blank or shows an error message.** The preview page could not find your section.
@@ -316,3 +324,5 @@ in each version is in [CHANGELOG.md](CHANGELOG.md).
   Run `node tests/collisions.mjs` after `npm install` in `examples/demo` (it borrows its packages).
 
 MIT license. The demo uses Space Grotesk (SIL Open Font License).
+
+Not affiliated with Anthropic.

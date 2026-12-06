@@ -6,7 +6,7 @@ const NODE_STEP = 600
 const BADGE_AT = (NODES - 1) * NODE_STEP + 3000
 
 /**
- * One timeline, like real project test #1's hero: when the section first scrolls into view the
+ * One timeline, like a hero in a real project: when the section first scrolls into view the
  * header fades in; 400ms later the nodes light one by one, then the badge appears. The visuals' clock
  * only runs while the node row is on screen (it pauses off screen).
  */
