@@ -7,6 +7,21 @@ real section on a tilted 3D surface, moves a camera from part to part, keeps the
 and softens the rest, and waits for each animation to finish before it moves on. Then it saves an
 MP4 file, ready to post.
 
+A **section** is one block of a web page, such as a pricing table or a row of feature cards.
+The **hero** is the big top part of a page, with the main headline and button.
+
+## Quick start
+
+1. **Install the skill.** Run this once in your terminal:
+
+   ```bash
+   npx skills add firmanjp/ui-video-showcase -g -a claude-code
+   ```
+
+   No terminal? Ask Claude Code instead (see [Install](#3-install)).
+2. **Open your project in Claude Code.** Restart Claude Code first, so it sees the new skill.
+3. **Ask for a video.** For example: *"Make a showcase video of my pricing section."*
+
 ## 1. What it does
 
 The same 3-card section, filmed in two styles:
@@ -39,6 +54,9 @@ These are small GIF previews. The real videos are sharp 1920×1080 MP4 files at 
   iPhone apps made with Swift, or Android apps.
 - **All videos are 16:9** (1920×1080, the shape of a widescreen TV). There are no square or vertical
   videos yet. If you're leaving a space for the video on a website, make that space 16:9 too.
+- **Tested on macOS, with React websites built with Vite** (a common tool for starting React
+  projects). Next.js websites and Windows aren't tested yet: they may need extra steps, so tell
+  Claude your setup.
 
 ## 3. Install
 
@@ -50,6 +68,12 @@ npx skills add firmanjp/ui-video-showcase -g -a claude-code
 
 It uses [skills](https://github.com/vercel-labs/skills), a small installer for agent skills, and
 puts the skill in `~/.claude/skills/ui-video-showcase`. You only need Node.js.
+
+**No terminal.** Open Claude Code and ask:
+
+> Install the skill from https://github.com/firmanjp/ui-video-showcase
+
+Claude downloads it into the same folder and tells you when it's done. Allow the steps it asks for.
 
 **With git.** If you'd rather have a git copy you can `git pull`:
 
@@ -63,6 +87,10 @@ the folder to `ui-video-showcase`, and move it into the `.claude/skills` folder 
 such as `.claude`.
 
 Restart Claude Code afterwards. That's it.
+
+**Check that it worked.** In a new Claude Code session, ask: *"Do you have the ui-video-showcase
+skill?"* Claude should answer yes and say what the skill does. If it says no, restart Claude Code
+and ask again.
 
 ## 4. How to use it
 
@@ -236,7 +264,7 @@ Claude copies the `hero-web` folder into the website and adds the video in place
 
 ### Working in a team or client repo
 
-The first time, the skill adds a few files to the project: a `src/showcase` folder (the video page)
+The first time, the skill adds a few files to the project: a `src/showcase` folder (the video page),
 a render script and a settings file, plus two helper tools if the project doesn't have them yet.
 They only run on your computer and never show on the live site, but your teammates or client will
 see them in the code. Two easy options:
@@ -307,7 +335,7 @@ matches how you installed it.
 npx skills update ui-video-showcase -g
 ```
 
-**Installed with git:**
+**Installed with git, or by asking Claude Code:**
 
 ```bash
 cd ~/.claude/skills/ui-video-showcase && git pull
