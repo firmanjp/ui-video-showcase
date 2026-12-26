@@ -306,6 +306,9 @@ see them in the code. Two easy options:
 **The Trailer preview stutters, or a shot shows up late.** That's only the live preview, which is heavy
 for the browser. Ask Claude for a draft and look at that instead.
 
+**The Trailer preview starts with an empty screen.** Wait a few seconds: one of the first shots starts in
+the middle of its animation, and that has to play first. The empty seconds are never in the video.
+
 **Rendering is very slow.** Claude uses your graphics card when it can. If the render says *"Drawing on the
 processor"*, ask Claude to install Playwright's full Chromium browser (`npx playwright install chromium`).
 

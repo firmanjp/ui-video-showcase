@@ -127,7 +127,9 @@ the section's own colour, the fade covers the whole frame; if it is another colo
 ## Review as a draft
 
 Live playback in the browser can be too heavy: each shot is a large, blurred copy of the section, so it
-can stutter, or show a shot late. That says nothing about the video. Use the preview for targets
+can stutter, or show a shot late. That says nothing about the video. With a long
+`lead` on an early shot, the preview is also empty for the first seconds, while that shot's copy plays
+unseen; the video starts right on the first shot. Use the preview for targets
 (`&debug=1`) and order, and judge the look on a draft render:
 
 ```bash
