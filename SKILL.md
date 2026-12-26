@@ -1,6 +1,6 @@
 ---
 name: ui-video-showcase
-description: Turn a section of a React website into a cinematic product video (MP4). The real section sits on a tilted 3D plane, a camera glides from part to part with depth of field, waits for each part's animation to finish, and renders frame-perfect at 1080p. Or a trailer: steep close-ups with hard cuts on a beat. Use when the user asks for a product video, showcase video, promo clip, social video, trailer, teaser or launch video of their UI, wants to "record my section", "make a video of my hero / pricing / features / bento grid", or wants to film, animate a camera over, or export an MP4 of a page section.
+description: Turn a section of a React website into a cinematic product video (MP4). The real section sits on a tilted 3D plane, a camera glides from part to part with depth of field, waits for each part's animation to finish, and renders frame-perfect at 1080p. Or it cuts a trailer, with steep close-ups and hard cuts on a beat. Use when the user asks for a product video, showcase video, promo clip, social video, trailer, teaser or launch video of their UI, wants to "record my section", "make a video of my hero / pricing / features / bento grid", or wants to film, animate a camera over, or export an MP4 of a page section.
 ---
 
 # UI video showcase
