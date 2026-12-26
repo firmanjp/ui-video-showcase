@@ -113,7 +113,10 @@ presets' plain names. Then refine from their feedback.
 
 - Presets: Elegant, Bold, Showcase, Spotlight, Trailer (`presets` in `templates/showcase/camera.ts`).
 - **Trailer** is different: hard cuts on a beat, steep close-ups that never stop moving, a lens-like focus.
-  Suggest it for launches and teasers. Cuts come on time, not on signals: read `references/trailer.md`
+  Recommend it for product UI (dashboards, web apps, app screens), where every shot shows a part of one
+  product, and for launches and teasers of one. On a bento or card grid, suggest Elegant, Bold or Showcase
+  first: each card tells its own story and needs more time. That's a recommendation, not a limit: if the user
+  asks for Trailer on a bento, just make it. Cuts come on time, not on signals: read `references/trailer.md`
   before writing its shot list. Ask about the pace (a cut every 1.6, 2.2 or 2.8 seconds, or a tempo to
   match) instead of where the camera starts.
 - Knobs: zoom (wide/medium/close), tilt (subtle/medium/dramatic), movement (calm/normal/snappy),

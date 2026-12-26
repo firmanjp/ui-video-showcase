@@ -1,8 +1,13 @@
 # Trailer
 
 A style of its own: hard cuts on a fixed beat, steep close-ups that never stop moving, a lens-like focus,
-then one longer wide shot of the whole section. Good for launches and teasers. The other styles glide
+then one longer wide shot of the whole section. The other styles glide
 one camera through the section and wait for each part's story; Trailer cuts on time, whatever the parts do.
+
+**Best for** product UI: dashboards, web apps and app screens, where every shot shows a part of one product.
+It also works on bento grids, but is less recommended there: each card tells its own story and needs more
+time, so Elegant, Bold or Showcase are usually a better fit. When the user hasn't named a style, suggest by
+that. When they ask for Trailer on a bento, just make it.
 
 ```ts
 import { presets } from '../camera'

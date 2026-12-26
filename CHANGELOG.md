@@ -1,13 +1,14 @@
 # Changelog
 
-## v2.1.0 (unreleased)
+## v2.1.0 (2026-12-26)
 
 **New: the Trailer style.** Hard cuts on a fixed beat (2.2s by default, or match it to your music), steep
 close-ups and one longer wide shot at the end. The camera never stops: fast, slow, fast within every
 shot. The angle switches sides with each shot. The focus works like a lens: one sharp line, with blur
 growing gradually away from it, and it can move during a shot. Light sections also fade toward white;
 there is no glow or vignette. Works for card grids and heroes, on light and dark sections, with the
-sections as they are: `style: { ...presets.trailer }`. How to use it: `references/trailer.md`.
+sections as they are: `style: { ...presets.trailer }`. Best for product UI (dashboards, web apps, app
+screens); for bento grids, Elegant, Bold or Showcase are usually a better fit. How to use it: `references/trailer.md`.
 
 **New: drafts.** `render.mjs --draft` makes a quick 1280×720, 30fps video, and `--shot <n>` renders one
 shot only. Review Trailer videos as a draft: live playback in the browser can be too heavy.

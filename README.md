@@ -130,7 +130,7 @@ Copy any of these and change the details:
 
 - *"Make a showcase video of my pricing section, Elegant style."*
 - *"Record my features grid in the Bold style."*
-- *"Make a trailer of my features section, a cut every 2 seconds."*
+- *"Make a trailer of my app's dashboard, a cut every 2 seconds."*
 - *"Show me a quick draft of the trailer first."*
 - *"The third shot is too short to read. Fix it and render only that shot."*
 - *"Start from the left with a dramatic tilt, zoom in but not too far."*
@@ -182,7 +182,12 @@ You can mention any of these in your request. "A bit more" and "a bit less" work
 | **Bold** | close zoom, dramatic tilt, snappy, strong blur, from the right, straight into detail | launches, social media |
 | **Showcase** | medium zoom, medium tilt, normal speed, soft blur, zig-zag from the top left | a clear tour of every part |
 | **Spotlight** | close zoom, medium tilt, calm, strong blur, one part only | heroes, a single feature |
-| **Trailer** | hard cuts on a beat, steep close-ups, soft focus like a camera lens, a longer last shot | launches, teasers |
+| **Trailer** | hard cuts on a beat, steep close-ups, soft focus like a camera lens, a longer last shot | product UI (dashboards, web apps, app screens), launches, teasers |
+
+**When to pick Trailer.** We recommend it for product UI: dashboards, web apps and app screens, where every
+shot shows a part of one product. It works on bento grids (rows of feature cards) too, but there Elegant,
+Bold or Showcase are usually a better fit: each card tells its own story, and needs more time than a quick
+cut gives it.
 
 **Trailer works a little differently.** The other styles glide one camera through your section and wait
 for each animation. Trailer jumps from close-up to close-up on a steady beat, a new shot every 2.2

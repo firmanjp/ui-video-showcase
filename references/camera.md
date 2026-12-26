@@ -79,7 +79,7 @@ style: { ...presets.elegant, start: 'right' }
 | Bold | close | dramatic | snappy | strong | right | zig-zag | detail / flat | launches, social clips |
 | Showcase | medium | medium | normal | soft | top-left | zig-zag | flat / flat | a clear tour of every part |
 | Spotlight | close | medium | calm | strong | centre | single | flat / flat | heroes, one feature |
-| Trailer | close | dramatic | normal | strong | left | in-order | detail / flat | launches, teasers (own numbers, see trailer.md) |
+| Trailer | close | dramatic | normal | strong | left | in-order | detail / flat | product UI: dashboards, web apps, app screens (own numbers, see trailer.md) |
 
 ## Free-form requests → config
 
