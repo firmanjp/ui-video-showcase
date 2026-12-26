@@ -68,6 +68,17 @@ const scriptName =
   existing?.script ??
   pick(['render:video', 'render:showcase'], (n) => !pkg.scripts?.[n] || pkg.scripts[n].includes(renderRel), 'npm script')
 
+// An update replaces the kit's files and the render script: name the ones that change.
+if (existing) {
+  const differs = (from, to) => existsSync(to) && readFileSync(from, 'utf8') !== readFileSync(to, 'utf8')
+  const replaced = listFiles(KIT)
+    // config.ts holds a path written at install.
+    .filter((f) => !f.startsWith('showcases/') && f !== 'config.ts' && differs(path.join(KIT, f), path.join(ROOT, folder, f)))
+    .map((f) => `${folder}/${f}`)
+  if (differs(RENDER, path.join(ROOT, renderRel))) replaced.push(renderRel)
+  if (replaced.length) notes.push(`${dry ? 'Would replace' : 'Replaced'} ${replaced.join(', ')}. If you had changed any of these (e.g. LEVELS in camera.ts), put your changes back: compare with git diff.`)
+}
+
 // ---------------------------------------------------------------------------------------------- write
 const config = { folder, param, handle, out, render: renderRel, script: scriptName }
 const kitDir = path.join(ROOT, folder)
@@ -199,6 +210,13 @@ function listSources(dir, skip) {
   for (const d of ['src', 'app', 'pages', 'scripts']) if (isDir(path.join(dir, d))) walk(path.join(dir, d))
   for (const f of ['index.html']) if (existsSync(path.join(dir, f))) out.push(path.join(dir, f))
   return out
+}
+
+function listFiles(dir, base = dir) {
+  return readdirSync(dir).flatMap((name) => {
+    const p = path.join(dir, name)
+    return isDir(p) ? listFiles(p, base) : [path.relative(base, p).split(path.sep).join('/')]
+  })
 }
 
 function isDir(p) {

@@ -43,9 +43,15 @@ one timeline) in `examples/demo`.
   - a hero with one timeline: the illustration starts at 1.7s, so `lead: 1500`; the button appears at
     4.1s, so `lead: 3900`.
   Aim for the signal to come between 1.2s and 1.8s into the shot: late enough to see the action, early
-  enough to read the result before the cut.
+  enough to read the result before the cut. If the part fades out or starts over soon after its signal,
+  use a smaller `lead`, so the cut comes first.
+- **Finding the moment.** Read the timings in the part's own code, or play the section on the website and
+  time it. The render log prints a signal only when it falls inside the shot.
+- **`slot`** (per step): when the target is a detail inside a card (a menu, a chart), name the card's
+  `ShowcaseSlot`, so the log can report its signal: `{ target: 'menu', slot: 'pro' }`.
 - **The closing wide shot** starts 3s into the section's own animation (`trailer.closeLead`), so parts
-  are filled in. Looping cards can start over on camera: pick a `closeLead` that ends the video before that.
+  are filled in. Looping cards can start over on camera: pick a `closeLead`,
+  often a smaller one, that ends the video before that.
 - `section.delay: 'arrival'` counts as 0 here: use `lead`.
 
 ## Knobs and levels
@@ -65,7 +71,9 @@ The usual knobs, with their own numbers (`LEVELS.trailer` in `<kit folder>/camer
   shot. With `order: 'auto'` it also decides the order, with `path`, as in the other styles.
 - `open: 'flat'` adds a wide shot at the start. `close: 'detail'` leaves out the closing wide shot.
 - Factors work as usual: `tilt: ['dramatic', 0.8]`, `movement: ['normal', 1.1]`.
-- `adjust` on a step changes one shot (zoom, angles, offsets).
+- `adjust` on a step changes one shot (zoom, angles, offsets). `plan.openAdjust` and `plan.closeAdjust` do
+  the same for the wide shots. The closing shot fits the whole section, padding included, so a section that
+  is nearly as tall as it is wide looks small in it: `closeAdjust: { zoom: 1.2 }`.
 
 Within a shot the camera is fast at the cut, slowest in the middle, and picks up speed into the next cut.
 It pushes in by about 18%, moves sideways and straightens up a little. It never stands still.
@@ -110,6 +118,8 @@ the section's own colour, the fade covers the whole frame; if it is another colo
 - 4 to 7 shots. Fewer feels unfinished, more gets long: 6 beats and the wide shot are 16 seconds.
 - Go for details rather than whole cards: a number, a chart, a button, three lines of a list. Use a selector
   or a `region` (`&debug=1` shows the coordinates).
+- **Text that has to be read whole**, such as a headline: `close` crops its sides, so give that step
+  `adjust: { zoom: 0.78 }` and `sharp: 200`.
 - One thing should happen in every shot. A still part can work, but not two in a row.
 - Very small targets are zoomed to at most 5.5×. Photos and video in the section are only as sharp as
   their files.
@@ -136,6 +146,8 @@ shot. Show the user the draft, and render the final video when they are happy wi
 | "match it to 120 BPM" | `trailer: { beat: 2000 }` (4 beats per shot) |
 | "less steep" | `tilt: 'medium'` or `['dramatic', 0.8]` |
 | "I can't read the text" | that step: `sharp: 240`, or `focus` on the text; or `blur: 'soft'` |
+| "the headline is cut off" | that step: `adjust: { zoom: 0.78 }` |
+| "the whole page is too small at the end" | `closeAdjust: { zoom: 1.2 }` |
 | "shot 2 cuts too early" | that step: a larger `lead` |
 | "hold the ending longer" | `trailer: { last: 4500 }` |
 | "don't show the whole page at the end" | `close: 'detail'` |

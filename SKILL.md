@@ -40,8 +40,8 @@ separate branch.
    the video page is `?ui-showcase=`").
 2. Run it without `--dry-run`. It copies the kit, `render.mjs`, adds the npm script, ignores the
    output folder in `.gitignore`, and writes `showcase.config.json` at the root: the one place the
-   kit and `render.mjs` read the folder, parameter, handle and output folder from. It never replaces
-   an existing file; run again later, it updates the kit and keeps the `showcases/` folder.
+   kit and `render.mjs` read the folder, parameter, handle and output folder from. A first
+   install never replaces an existing file. Already installed? See "Updating a project" below.
 3. Packages: if `installCommand` is not null, run it. Never upgrade an installed or pinned package
    without asking (if Playwright is older than 1.45, the report says so: ask). Then
    `npx playwright install chromium` (downloads the browser if needed; without `--only-shell`, which
@@ -192,6 +192,17 @@ loading or seeking.
 project, copy the `<id>-web` folder into its public folder and add `<Id>Video.tsx` (React) or the
 `<video>` + `<script>` from `embed.html`, in place of the 16:9 placeholder the user points to. No kit
 is needed in the website project.
+
+**Updating a project (2.x).** Updating the skill doesn't touch the projects that use it: each has its own
+copy of the kit. When a project's `showcase.config.json` exists but its kit is older (e.g. `presets.trailer`
+is missing from `<kit folder>/camera.ts`), or the user asks for an update:
+
+1. Make sure the kit folder and the render script are committed, or copy them: the update replaces both.
+   Only `showcases/` (the shot lists) and `showcase.config.json` stay as they are.
+2. Run `node SKILL_DIR/scripts/install.mjs --dry-run`: `notes` lists the files it would replace. Then run it
+   without `--dry-run`. The entry route, slots and signals in the sections need no change.
+3. If someone had changed a kit file (often `LEVELS` in `camera.ts`), `git diff` shows it: put it back.
+4. Typecheck, and open one existing showcase to check it. Old videos stay where they are.
 
 **Upgrading a project from 1.x.** The kit is now "showcase" (it was "stage"): run the install script
 (it installs next to the old `src/stage/`, which it never touches), move the shot lists from

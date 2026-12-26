@@ -369,6 +369,10 @@ cd ~/.claude/skills/ui-video-showcase && git pull
 **Installed with the ZIP?** Download the ZIP again, and replace the old `ui-video-showcase` folder
 with the new one.
 
+**Then update your projects.** Each project has its own copy of the video kit, so it stays on the old
+version until you update it. Open the project in Claude Code and ask: *"Update the video showcase kit in
+this project."* Your shot lists and finished videos are kept.
+
 **Updating from version 1?** Version 2 renamed the kit from "stage" to "showcase". After updating
 the skill, ask Claude in each project that uses it: *"Upgrade the video showcase kit to version 2."*
 The preview link changes from `?stage=` to `?showcase=`, and new videos go to

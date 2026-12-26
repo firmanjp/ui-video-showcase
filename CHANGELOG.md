@@ -29,8 +29,9 @@ Elegant, Bold, Showcase and Spotlight keep their look, lengths and shot timings.
 
 The demo has two trailers: `/?showcase=features-trailer` (dark) and `/?showcase=hero-trailer` (light).
 
-To update a project, run the install script again. It refreshes the kit and `render.mjs`, and keeps your
-shot lists.
+To update a project, update the skill, then ask Claude in the project: *"Update the video showcase kit in this
+project."* (It runs the install script again.) The kit and `render.mjs` are replaced, your shot lists are kept.
+The script now lists the files it replaces, so changes you made to the kit itself aren't lost unnoticed.
 
 ## v2.0.0 (2026-12-01)
 
