@@ -1,6 +1,6 @@
 # Changelog
 
-## v2.2.0 (unreleased)
+## v2.2.0 (2026-12-26)
 
 **New: smooth gradients.** Soft gradients, shadows and the fade toward white could show faint steps (banding),
 because video has few colour steps. Every final video is now smoothed in 16 bits, with a fine, still noise
