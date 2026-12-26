@@ -1,5 +1,31 @@
 # Changelog
 
+## v2.2.0 (unreleased)
+
+**New: smooth gradients.** Soft gradients, shadows and the fade toward white could show faint steps (banding),
+because video has few colour steps. Every final video is now smoothed in 16 bits, with a fine, still noise
+that hides the steps that are left. Text and edges stay as sharp as they were. Drafts are not smoothed, to stay
+quick.
+
+**New: soft shadows keep their size in close-ups.** Chrome stops growing a shadow's blur at 128 pixels of the
+4K picture, so a very soft shadow came out too small when the camera was close. The renderer now draws those
+shadows itself, for any element, without changing your section. The few it can't draw are named at the end of the
+render, with what to do in `references/pitfalls.md`.
+
+**New: a 2560×1440 master.** `--1440p` makes the master of the `social` preset 2560×1440 at 60fps
+(`<id>-master-1440p.mp4`). 1920×1080 stays the default.
+
+**Changed: rendering**
+
+- The browser runs in a real window of the video's size at 2x, instead of a page that only acts like one. The page
+  can't be switched back and forth for each picture any more.
+- Pictures that didn't load are named at the end of the render.
+- Files are about 40% larger, because of the fine noise (6 MB instead of 4 for a 10-second trailer). Render
+  times stay about the same; encoding for `web` takes longer.
+
+Framing, timing and look stay the same in every style. To update a project, update the skill, then ask Claude in
+the project: *"Update the video showcase kit in this project."*
+
 ## v2.1.0 (2026-12-26)
 
 **New: the Trailer style.** Hard cuts on a fixed beat (2.2s by default, or match it to your music), steep

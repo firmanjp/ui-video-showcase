@@ -38,7 +38,7 @@ Pick the tone from the section's background, not the page's.
 ## Things to avoid
 
 - No vignette or other gradients added by the showcase: a dark gradient on a dark background bands in
-  8-bit video. If a gradient is part of the design and bands, dither it at the source (see encoding.md).
+  8-bit video. Gradients that are part of the design are smoothed by the renderer (see encoding.md).
 - Shared border lines between cards: per-card blur softens them, see pitfalls.md.
 - Blur on huge elements is expensive in the browser preview (not in the render): if preview stutters,
   lower the blur or use `playMode: 'focused'`.

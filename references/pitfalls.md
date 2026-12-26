@@ -124,8 +124,39 @@ Worker): the render goes on, but check that part in the video.
 With current Playwright and Chromium, `Page.captureScreenshot` returns 1920×1080 pictures on a page with
 `deviceScaleFactor: 2`: the video is sharp enough to go unnoticed, but thin lines and small text are softer.
 A `clip` with `scale: 2` gives 3840×2160, but quietly sets the page's `devicePixelRatio` back to 1. The
-renderer starts the browser with `--force-device-scale-factor=2` instead, and stops if the first frame
-doesn't have the right size.
+renderer starts the browser with `--force-device-scale-factor=2` instead, in a window that is 1920×1080
+inside, and stops if the first frame doesn't have the right size.
+
+## Soft shadows are cut short in close-ups
+
+Chrome stops growing a `box-shadow` at 128 captured px of deviation. The deviation is half the CSS blur, times
+the camera's zoom, times 2 (the 2x capture): with a zoom of 3, everything softer than `43px` of blur comes out
+smaller and harder than on the website. The live preview has the same limit, in the pixels of your screen, so it
+can look different from the video.
+
+The renderer handles it on every frame, for any element and for `::before` / `::after`: it draws the shadow
+as a picture in the element's `border-image`, which doesn't touch the layout or the DOM. Hairline borders are drawn
+as an `outline` meanwhile. Shadows below the limit are left alone.
+
+It can't do that for these, so the render names them at the end, like `div.card (inset shadow)`:
+
+- `inset` shadows and `text-shadow`,
+- elements with different borders on each side, a border that isn't solid, or a border and an `outline`,
+- elements that already have a `border-image`, inline elements, and tables with collapsed borders.
+
+The workaround: draw that one shadow as its own element behind the box, with `filter: blur()`. Its limit is
+532px, four times as much. Half of the shadow's blur goes in the filter, and its offset in `inset`:
+
+```tsx
+// was: boxShadow: '0 24px 96px rgb(0 0 0 / 0.3)'
+<div style={{ position: 'relative', isolation: 'isolate' }}>
+  <div aria-hidden style={{ position: 'absolute', inset: '24px 0 -24px', zIndex: -1, borderRadius: 16, background: 'rgb(0 0 0 / 0.3)', filter: 'blur(48px)' }} />
+  <Card />
+</div>
+```
+
+If the card is see-through, the shadow shows under it: a `box-shadow` doesn't. Do it on the showcase only
+(`useShowcase()` non-null), so the website never changes. A small difference may also be fine: compare first.
 
 ## Trailer previews stutter
 

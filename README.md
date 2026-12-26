@@ -208,6 +208,9 @@ video will be shown. Just tell Claude where the video is going.
 
 Say *"render it"* for `social`, *"make a version for X"* for `x`, or *"make a web version"* for `web`.
 
+Need it larger, for a big screen or for editing? Ask for a **1440p master**: `name-master-1440p.mp4`
+(2560×1440, 60 frames per second), made in place of the usual master.
+
 Want a quick look first? Ask for a **draft**: a smaller video (1280×720, 30 frames per second), named
 `name-draft.mp4`, that is ready much sooner. You can also ask for a draft of a single shot. A new draft
 replaces the old one; your finished videos are never replaced without asking.
@@ -348,8 +351,13 @@ Claude to start it, or to render with the server included.
 **The render fails the first time, then works.** A preview server that was just started can be slow
 to load the first page. The render already retries once; if it still fails, run it again.
 
-**I see stripes (banding) in dark gradients.** Video files have fewer colour steps than your screen.
-Ask Claude to *"add dithering to the gradient"* (a tiny bit of invisible noise that hides the stripes).
+**I see stripes (banding) in soft gradients.** Drafts can show them; the final video is smoothed. If the final
+video still has them, your kit may be older than version 2.2: ask Claude to *"update the video showcase kit in
+this project"*. Websites like LinkedIn and X compress videos again, which can bring some stripes back.
+
+**The render says a shadow is cut short.** A very soft shadow comes out smaller than on your website when the
+camera is close. Most are fixed by themselves; the ones named in the message are not. Ask Claude to *"draw that
+shadow as its own element"*.
 
 **The animation in the video doesn't match my website.** Ask Claude to compare the preview with the
 website. Sometimes a card's own animation has a small bug that only shows on the video page.

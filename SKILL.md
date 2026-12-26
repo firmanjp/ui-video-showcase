@@ -171,6 +171,12 @@ For `web`, preview the loop first at `/?showcase=<id>&loop=1`. After rendering, 
 video on their site: copy the `<id>-web` folder into the public folder and use the generated
 `<Id>Video.tsx` (React), or the `<video>` + `<script>` from `embed.html`.
 
+**Larger master.** `--1440p` (social only) makes the master 2560×1440 at 60fps, `<id>-master-1440p.mp4`. Only when
+the user asks for more than 1080p.
+
+**Read the end of the log.** It names shadows Chrome cuts short and pictures that didn't load. For a shadow, see
+"Soft shadows are cut short in close-ups" in `references/pitfalls.md`.
+
 **Drafts.** `--draft` renders 1280×720 at 30fps (`<id>-draft.mp4`), and `--shot <n>` only one shot, from 1
 (`--draft --shot 3` → `<id>-shot3-draft.mp4`). A new draft replaces the last one without asking; nothing
 else is ever replaced. **Trailer videos: have the user review a draft render, not the browser.** Live

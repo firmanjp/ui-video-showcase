@@ -1,7 +1,8 @@
 # Encoding
 
 `render.mjs` captures at 3840×2160 (2x, checked on the first frame; a draft captures at 1x) and downscales
-once to 1920×1080 with lanczos. Every frame is captured until two pictures in a row are the same. `social` and `x` encode H.264 with libx264 `-preset slow -tune film -aq-mode 3`, `yuv420p`,
+once to 1920×1080 with lanczos (or 2560×1440, see `--1440p`). Every frame is captured until two pictures in a row
+are the same. Final videos are smoothed, so gradients have no steps (see "Smooth gradients"). `social` and `x` encode H.264 with libx264 `-preset slow -tune film -aq-mode 3`, `yuv420p`,
 `+faststart` (plays before it has fully downloaded). `web` first writes a lossless 1080p master, then
 encodes AV1 and H.264 from it (see below). Encoding uses `ffmpeg-static`, so nothing else to install.
 
@@ -52,6 +53,7 @@ One capture, two files:
 |---|---|---|
 | `<id>.mp4` | CRF 14, High profile level 4.2, `-maxrate 50M -bufsize 62.5M` | uploading: fully within level 4.2, so platforms accept it as is |
 | `<id>-master.mp4` | CRF 14, uncapped | archive, editing in a video editor, re-encoding later |
+| `<id>-master-1440p.mp4` | with `--1440p`, in place of the 1080p master: 2560×1440, CRF 14, uncapped | large screens, editing with room to crop |
 
 ### `x` (30fps): X (Twitter)
 
@@ -128,16 +130,23 @@ margin. SVT-AV1 preset 10 matches preset 5 within 0.3 VMAF and 7% size; ffmpeg-s
 has no SIMD, so preset 5 took 6 minutes for an 11s video (preset 10: 15s). If a section has photos
 or large gradients, check one frame at 1:1 and lower the CRFs in `WEB` if needed.
 
-## No grain, no vignette
+## Smooth gradients
 
-8-bit video has 256 steps per channel. A smooth dark gradient spread over 1080 pixels gets a few
-steps: visible bands. Grain on top hides them only until the platform re-encodes, then it turns into
-blocky noise and costs bitrate. So:
+8-bit video has 219 steps from black to white. A soft gradient spread over 1080 pixels gets only a few of them:
+visible bands. So every final video is brought to its size in 16 bits, and then:
 
-- The showcase adds no gradients (no vignette, no fades to black).
-- If the design itself has a large dark gradient that bands, **dither it at the source**: add ±1 code
-  value of static noise inside the gradient (a tiny tiled noise image or an SVG `feTurbulence` at low
-  opacity, blended over the gradient only). Static, so it compresses well.
+1. **Smoothed.** What differs by less than 1.5 of 255 levels from its surroundings is evened out (ffmpeg's
+   `deband`, four widths from 64 to 8px). Text, lines and edges differ by more, so they are not touched.
+2. **Dithered.** A fine noise, half a step at most to either side, decides how the last rounding to 8 bits goes. It's
+   the same in every colour (no colour specks) and in every frame (nothing moves, and it compresses well).
+
+The `web` preset's AV1 is 10-bit: it's smoothed, and needs no noise. Drafts, posters and the `--keep-master` file are
+left as captured. The filters are in `smoothed()` in `render.mjs`.
+
+A detail fainter than 1.5 levels (white at 0.5% opacity, say) can disappear. It's hardly visible on any screen.
+
+**No vignette, no added grain.** The showcase adds no gradients of its own (no vignette, no fades to black). Film
+grain on top would turn into blocky noise when a platform compresses the video again.
 
 ## Sizes and render times
 
@@ -146,10 +155,8 @@ things move. Busy sections with photos or video inside will be several times lar
 
 | Video | social (`.mp4` / `-master.mp4`) |
 |---|---|
-| 3-card grid, 21.6s | 9 MB / 9 MB |
-| 3-card grid, 11.1s | 5 MB / 5 MB |
-| hero with layer blur, 11.1s | 3 MB / 3 MB |
-| Trailer of the grid, 9.8s | 4 MB / 4 MB |
+| 3-card grid, 21.6s | 13 MB / 13 MB |
+| Trailer of the grid, 9.8s | 6 MB / 6 MB (10 MB for the 1440p master) |
 
 Rendering takes about 0.15 to 0.3s per frame on a GPU (every frame is 4K, and captured at least twice):
 3 to 4 minutes for a 20-second `social` video, about half that for `x` (half the frames), half a minute

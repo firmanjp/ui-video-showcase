@@ -17,6 +17,7 @@
  *   --draft           a quick look instead of a preset: 1280×720, 30fps, <name>-draft.mp4. The only
  *                     file that is replaced without asking
  *   --shot <n>        only this shot, from 1 (<name>-shot<n>.mp4). Not for web
+ *   --1440p           social only: the master at 2560×1440, <name>-master-1440p.mp4, instead of 1080p
  *   --software        draw on the processor even when a GPU is available
  *   --fps <n>         web only: 60 or 30                              (default: 60)
  *   --no-loop         web only: no seamless loop                      (default: loop on for web)
@@ -32,11 +33,13 @@
  *
  * How it works
  * - Headless Chromium at 1920×1080 CSS px, drawn at 2x (3840×2160 frames): text and hairlines stay sharp
- *   on the tilted plane. ffmpeg downscales with lanczos. The 2x is a browser flag as well: with only
- *   Playwright's deviceScaleFactor, the captures come out at 1x. The first frame's size is checked.
+ *   on the tilted plane. ffmpeg downscales with lanczos. The browser itself runs at 2x, in a window of
+ *   that size (see fitWindow()). The first frame's size is checked.
  * - It draws on the GPU when a browser here can (see launch()), else on the processor: same picture,
  *   much slower with a lot of blur.
  * - A frame is only taken once two captures in a row are the same, so no part of it is missing.
+ * - Very soft shadows, which Chrome cuts short in close-ups, are drawn another way: softShadows().
+ * - Gradients are smoothed and dithered in 16 bits, so they have no bands: see smoothed(). Not in drafts.
  * - Playwright's page.clock owns Date, performance.now, timers and requestAnimationFrame. Math.random
  *   is seeded. The document timeline (CSS animations / transitions, WAAPI) is frozen over CDP, and every
  *   running animation is stepped by hand from its own currentTime, in lockstep with the clock.
@@ -47,7 +50,7 @@
  * - Presets (see references/encoding.md):
  *   social   60fps, CRF 14, one capture, two files (`default` is an alias):
  *            <name>.mp4         H.264 High 4.2, -maxrate 50M -bufsize 62.5M (social platforms)
- *            <name>-master.mp4  same, uncapped (archive / editing)
+ *            <name>-master.mp4  same, uncapped (archive / editing). 2560×1440 with --1440p
  *   x        30fps: <name>-x.mp4, H.264 High 4.1, CRF 16, -maxrate 25M -bufsize 25M, 1s keyframes
  *   web      for websites, a folder <out>/<name>-web/ (numbers in WEB below):
  *            <name>-1080.webm, <name>-720.webm   AV1 10-bit (SVT-AV1), first choice for browsers
@@ -61,14 +64,17 @@
  * folder first, then from next to this script.
  */
 import { spawn } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createInterface } from 'node:readline/promises'
 import { createRequire } from 'node:module'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const WIDTH = 1920
 const HEIGHT = 1080
+const FULL_HD = { width: WIDTH, height: HEIGHT }
+const QHD = { width: 2560, height: 1440 }
 const DRAFT = { fps: 30, width: 1280, height: 720 }
 const ENCODE = [
   '-c:v', 'libx264', '-preset', 'slow', '-tune', 'film', '-aq-mode', '3',
@@ -108,7 +114,9 @@ const PRESETS = {
     fps: 60,
     outputs: (name) => [
       { file: `${name}.mp4`, args: ['-crf', '14', '-level:v', '4.2', '-maxrate', '50M', '-bufsize', '62.5M'] },
-      { file: `${name}-master.mp4`, args: ['-crf', '14'] },
+      args['1440p']
+        ? { file: `${name}-master-1440p.mp4`, args: ['-crf', '14'], size: QHD }
+        : { file: `${name}-master.mp4`, args: ['-crf', '14'] },
     ],
   },
   x: {
@@ -142,7 +150,7 @@ const preset = draft
   : PRESETS[presetName]
 if (!showcaseId || !preset || args.help) {
   console.error(
-    'Usage: node render.mjs --showcase <id> [--preset social|x|web] [--draft] [--shot <n>] [--fps 60|30] [--no-loop] [--url http://localhost:5173/] [--param showcase] [--out recordings/showcase] [--overwrite] [--serve "npm run dev"]',
+    'Usage: node render.mjs --showcase <id> [--preset social|x|web] [--draft] [--shot <n>] [--1440p] [--fps 60|30] [--no-loop] [--url http://localhost:5173/] [--param showcase] [--out recordings/showcase] [--overwrite] [--serve "npm run dev"]',
   )
   process.exit(showcaseId && !preset ? 1 : args.help ? 0 : 1)
 }
@@ -157,6 +165,10 @@ if (isWeb && FPS !== 60 && FPS !== 30) {
 }
 if (only !== null && (!Number.isInteger(only) || only < 1 || isWeb)) {
   console.error(isWeb ? '--shot does not work with the web preset. Use --draft --shot <n>.' : '--shot must be 1 or more')
+  process.exit(1)
+}
+if (args['1440p'] && (draft || presetName !== 'social')) {
+  console.error('--1440p makes the master of the social preset larger. It does not work with --draft or another preset.')
   process.exit(1)
 }
 const FRAME_MS = 1000 / FPS
@@ -193,6 +205,7 @@ const stopServer = () => {
 }
 process.on('SIGINT', () => {
   stopServer()
+  rmSync(temporary, { recursive: true, force: true })
   process.exit(130)
 })
 
@@ -200,6 +213,10 @@ const browser = await launch()
 let fontsGivenUp = false
 let ffmpeg
 let ffmpegDone
+/** For the pictures of noise, see writeNoise(). Removed at the end. */
+const temporary = mkdtempSync(path.join(tmpdir(), 'showcase-'))
+/** Shadows softShadows() could not handle, pictures that did not load. */
+const toCheck = { shadows: new Set(), images: new Set() }
 try {
   await waitForServer(baseUrl, 120_000)
   const showcaseUrl = withShowcase(baseUrl, showcaseId, loopParam)
@@ -257,6 +274,10 @@ try {
   if (progress.unsettled) {
     console.warn(`${progress.unsettled} frames never came out the same twice, so something in the section moves on its own clock (a <video>, an animated image, a Web Worker). Check it in the video.`)
   }
+  if (toCheck.shadows.size) {
+    console.warn(`Chrome cuts these very soft shadows short in a close-up, so they look smaller than on the website (references/pitfalls.md): ${[...toCheck.shadows].join(', ')}`)
+  }
+  if (toCheck.images.size) console.warn(`These pictures did not load, so they are missing from the video: ${[...toCheck.images].join(', ')}`)
   const sec = (ms) => `${(ms / 1000).toFixed(2)}s`
   timeline.forEach((shot, i) => {
     if (only !== null && i !== only - 1) return
@@ -272,6 +293,7 @@ try {
 } finally {
   await browser.close()
   stopServer()
+  rmSync(temporary, { recursive: true, force: true })
 }
 
 // ---------------------------------------------------------------------------------------------- film
@@ -281,7 +303,7 @@ try {
  * Chrome, else (or with --software) Playwright's small headless one, which always draws on the processor.
  */
 async function launch() {
-  const flags = [`--force-device-scale-factor=${SCALE}`, '--force-color-profile=srgb']
+  const flags = [`--force-device-scale-factor=${SCALE}`, '--force-color-profile=srgb', `--window-size=${WIDTH},${HEIGHT}`]
   if (!args.software) {
     for (const channel of ['chromium', 'chrome']) {
       let candidate
@@ -377,17 +399,21 @@ async function openFilm(url, shot) {
     },
     timeline: () => page.evaluate((h) => window[h].timeline(), handle),
     /** A new copy's images may still be loading. Real time, at most 5s: the page's own clock stands still. */
-    images: () =>
-      Promise.race([
+    images: async () => {
+      await Promise.race([
         page.evaluate(() => Promise.all([...document.images].filter((img) => img.loading !== 'lazy').map((img) => img.decode().catch(() => {}))).then(() => {})),
         new Promise((resolve) => setTimeout(resolve, 5000)),
-      ]),
+      ])
+      const missing = await page.evaluate(() => [...document.images].filter((img) => img.loading !== 'lazy' && img.currentSrc && !img.naturalWidth).map((img) => img.currentSrc.slice(0, 120)))
+      for (const src of missing) toCheck.images.add(src)
+    },
     /**
      * The picture, once two captures in a row are the same: a layer that has just appeared is sometimes
      * not drawn yet, and everything stands still meanwhile. Gives up after `tries` (a playing <video>).
      */
     capture: async (progress) => {
       await fonts()
+      for (const name of await page.evaluate(softShadows)) toCheck.shadows.add(name)
       let picture = await shoot()
       if (!checked) {
         const size = [Buffer.from(picture, 'base64')].map((png) => `${png.readUInt32BE(16)}×${png.readUInt32BE(20)}`)[0]
@@ -453,24 +479,68 @@ async function filmFrames(film, { at, from = 0, to, shot, progress, grows = fals
   }
 }
 
+/**
+ * Filters that bring a picture to `size` without bands. 8 bits make steps of soft gradients (a shadow, the fade
+ * toward white), one value apart. In 16 bits, what differs by less than 1.5 values from its surroundings is
+ * smoothed, the wide steps first; text and edges differ by more and stay as they are. Then `noise` (an input,
+ * see writeNoise) decides how the last step to 8 bits rounds. 10-bit video needs no noise.
+ */
+function smoothed(input, { width, height }, noise, name) {
+  const deband = [64, 32, 16, 8].map((range) => `deband=1thr=0.006:2thr=0.006:3thr=0.006:range=${range}:blur=0`).join(',')
+  const picture = `[${input}]scale=${width}:${height}:flags=lanczos+accurate_rnd+full_chroma_int,format=gbrp16le,${deband}`
+  return noise ? `${picture}[${name}16];[${name}16][${noise}]blend=all_mode=grainmerge:shortest=1` : picture
+}
+
+/**
+ * One picture of noise, as ffmpeg input arguments: half a value of the video at most to either side. The same
+ * in every channel (no colour specks) and in every frame (nothing moves, and it compresses well).
+ */
+function writeNoise({ width, height }) {
+  const file = path.join(temporary, `noise-${height}.raw`)
+  const plane = new Uint16Array(width * height)
+  let seed = 7
+  for (let i = 0; i < plane.length; i++) {
+    seed = (seed + 0x6d2b79f5) | 0
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    // The video has 219 levels from black to white.
+    plane[i] = Math.round(32768 + (((t ^ (t >>> 14)) >>> 0) / 4294967296 - 0.5) * (65535 / 219))
+  }
+  const picture = Buffer.from(plane.buffer)
+  writeFileSync(file, Buffer.concat([picture, picture, picture]))
+  return ['-f', 'rawvideo', '-pix_fmt', 'gbrp16le', '-video_size', `${width}x${height}`, '-framerate', String(FPS), '-stream_loop', '-1', '-i', file]
+}
+
 /** ffmpeg, waiting for PNG frames. Trailers and nothing else get explicit colours: see COLOUR. */
 function startEncoder(trailer) {
-  const size = draft ? DRAFT : { width: WIDTH, height: HEIGHT }
-  const scale = `scale=${size.width}:${size.height}:flags=lanczos+accurate_rnd+full_chroma_int`
-  const video = [scale + (trailer ? COLOUR.scale : ''), 'format=yuv420p', ...(trailer ? [COLOUR.tag] : [])].join(',')
+  const flags = 'flags=lanczos+accurate_rnd+full_chroma_int'
+  const colour = trailer ? COLOUR.scale : ''
+  const finish = ['format=yuv420p', ...(trailer ? [COLOUR.tag] : [])].join(',')
   const encode = [...(draft ? ENCODE.map((a) => (a === 'slow' ? 'fast' : a)) : ENCODE), ...(trailer ? COLOUR.args : [])]
-  const output = isWeb
-    ? [
-        // Lossless RGB master at 1080p: the web encodes need the total length (loop crossfade).
-        '-vf', scale, '-c:v', 'libx264rgb', '-qp', '0', '-preset', 'ultrafast', '-pix_fmt', 'bgr24', outputs[0].path,
-      ]
-    : [
-        '-filter_complex', `[0:v]${video},split=${outputs.length}${outputs.map((_, i) => `[out${i}]`).join('')}`,
-        ...outputs.flatMap((o, i) => ['-map', `[out${i}]`, ...encode, '-r', String(FPS), ...o.args, o.path]),
-      ]
+  const encodes = outputs.map((o, i) => ['-map', `[out${i}]`, ...encode, '-r', String(FPS), ...o.args, o.path]).flat()
+  let inputs = []
+  let output
+  if (isWeb) {
+    // Lossless RGB master at 1080p: the web encodes need the total length (loop crossfade).
+    output = ['-vf', `scale=${WIDTH}:${HEIGHT}:${flags}`, '-c:v', 'libx264rgb', '-qp', '0', '-preset', 'ultrafast', '-pix_fmt', 'bgr24', outputs[0].path]
+  } else if (draft) {
+    output = ['-filter_complex', `[0:v]scale=${DRAFT.width}:${DRAFT.height}:${flags}${colour},${finish}[out0]`, ...encodes]
+  } else {
+    // Files of the same size share their picture. The noise replaces ffmpeg's own dithering (a visible pattern).
+    const sizes = [...new Set(outputs.map((o) => o.size ?? FULL_HD))]
+    inputs = sizes.flatMap(writeNoise)
+    const graph = [
+      `[0:v]split=${sizes.length}${sizes.map((_, n) => `[in${n}]`).join('')}`,
+      ...sizes.map((size, n) => {
+        const files = outputs.flatMap((o, i) => ((o.size ?? FULL_HD) === size ? [`[out${i}]`] : []))
+        return `${smoothed(`in${n}`, size, `${n + 1}:v`, `s${n}`)},scale=${size.width}:${size.height}:${flags}:sws_dither=none${colour},${finish},split=${files.length}${files.join('')}`
+      }),
+    ]
+    output = ['-filter_complex', graph.join(';'), ...encodes]
+  }
   ffmpeg = spawn(
     ffmpegPath,
-    ['-hide_banner', '-loglevel', 'warning', '-y', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'png', '-i', '-', ...output],
+    ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'png', '-i', '-', ...inputs, ...output],
     { stdio: ['pipe', 'inherit', 'inherit'] },
   )
   ffmpeg.stdin.on('error', () => {}) // ffmpeg quitting is reported by its exit code
@@ -485,8 +555,13 @@ function startEncoder(trailer) {
 
 /** A fresh page with the fake clock and seeded Math.random installed before any page script runs. */
 async function openShowcase() {
-  const context = await browser.newContext({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: SCALE })
-  const page = await context.newPage()
+  let context = await browser.newContext({ viewport: null })
+  let page = await context.newPage()
+  if (!(await fitWindow(page))) {
+    await context.close()
+    context = await browser.newContext({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: SCALE })
+    page = await context.newPage()
+  }
   page.on('pageerror', (err) => console.error('[page]', err.message))
   page.on('close', () => context.close().catch(() => {}))
   await page.addInitScript(() => {
@@ -500,6 +575,31 @@ async function openShowcase() {
   })
   await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') })
   return page
+}
+
+/**
+ * Makes the browser's own window 1920×1080 inside, at 2x. With Playwright's viewport and deviceScaleFactor,
+ * the page can be switched to 2x and back for every capture, drawn anew each time. False if it can't be done.
+ */
+async function fitWindow(page) {
+  try {
+    const cdp = await page.context().newCDPSession(page)
+    const inside = () => page.evaluate(() => [innerWidth, innerHeight, devicePixelRatio])
+    const fits = ([width, height, scale]) => width === WIDTH && height === HEIGHT && scale === SCALE
+    let size = await inside()
+    if (!fits(size)) {
+      const { windowId, bounds } = await cdp.send('Browser.getWindowForTarget')
+      await cdp.send('Browser.setWindowBounds', { windowId, bounds: { width: bounds.width + WIDTH - size[0], height: bounds.height + HEIGHT - size[1] } })
+      for (let i = 0; i < 20 && !fits(size); i++) {
+        await new Promise((resolve) => setTimeout(resolve, 50))
+        size = await inside()
+      }
+    }
+    await cdp.detach()
+    return fits(size)
+  } catch {
+    return false
+  }
 }
 
 /** Polls the URL until the server answers (any status below 500). */
@@ -658,6 +758,133 @@ async function syncFrame(handle) {
   return window[handle].status()
 }
 
+/**
+ * Runs in the page before each capture. Chrome stops growing a shadow at 128 captured px of deviation (half
+ * the CSS blur, times the camera's zoom, times 2), so in a close-up a very soft shadow comes out too small.
+ * Such a box-shadow is drawn as a calculated picture instead, in the element's border-image: the same place
+ * in the drawing order, clipped by the same parents, no change to the layout or the DOM. It's set with a
+ * paused animation, which starts no CSS transitions, and is read anew on every frame, so shadows that change
+ * keep changing. Returns what can't be done this way, for a warning.
+ */
+async function softShadows() {
+  const LIMIT = 128
+  const memory = (window.__softShadows ??= { drawn: new Map(), pictures: new Map() })
+  const problems = []
+  const px = (text) => parseFloat(text) || 0
+  /** Splits at the commas between shadows, not at those inside a colour. */
+  const list = (value) => (value === 'none' ? [] : value.split(/,(?![^(]*\))/)).map((text) => {
+    const color = text.match(/^\s*(#\w+|[\w-]+\([^)]*\)|[a-z]+)/)[1]
+    const [x, y, blur, spread = 0] = [...text.replace(color, '').matchAll(/(-?[\d.]+(?:e-?\d+)?)px/g)].map((m) => Number(m[1]))
+    return { text: text.trim(), color, x, y, blur, spread, inset: /\binset\b/.test(text) }
+  })
+
+  // Off first, all at once, to read the section's own styles.
+  for (const [element, sides] of memory.drawn) {
+    for (const animation of Object.values(sides)) animation.cancel()
+    if (!element.isConnected) memory.drawn.delete(element)
+  }
+  const todo = []
+  for (const element of document.body.querySelectorAll('*')) {
+    if (!(element instanceof HTMLElement)) continue
+    for (const side of ['', '::before', '::after']) {
+      const css = getComputedStyle(element, side || null)
+      if (side && (css.content === 'none' || css.content === 'normal')) continue
+      if (css.visibility !== 'visible' || css.display === 'none') continue
+      const hasText = !side && css.textShadow !== 'none' && [...element.childNodes].some((node) => node.nodeType === 3 && node.data.trim())
+      if (css.boxShadow === 'none' && !hasText) continue
+
+      // How large it's drawn: on the screen, or in its own layer if the kit lays it out larger.
+      const rect = element.getBoundingClientRect()
+      if (!rect.width || !rect.height) continue
+      const zoom = element.currentCSSZoom ?? 1
+      const scale = devicePixelRatio * Math.max(zoom, rect.width / (element.offsetWidth || Infinity), rect.height / (element.offsetHeight || Infinity))
+      // A little below the limit: how large a tilted layer is drawn is only known roughly.
+      const soft = ({ blur }) => (blur / 2) * scale > LIMIT * 0.8
+      const clipped = ({ blur }) => (blur / 2) * scale > LIMIT * 1.1
+      const name = `${element.tagName.toLowerCase()}${element.id ? `#${element.id}` : ''}${[...element.classList].slice(0, 2).map((c) => `.${c}`).join('')}${side}`
+      if (hasText && list(css.textShadow).some(clipped)) problems.push(`${name} (text-shadow)`)
+      const shadows = list(css.boxShadow)
+      const was = memory.drawn.get(element)?.[side]
+      // Once drawn this way it stays so: no change in the middle of a shot.
+      const outer = shadows.filter((shadow) => !shadow.inset && (soft(shadow) || (was && shadow.blur > 0)))
+      if (shadows.some((shadow) => shadow.inset && clipped(shadow))) problems.push(`${name} (inset shadow)`)
+      if (!outer.length || !(was || outer.some(soft))) continue
+
+      const size = (axis, ends) => {
+        const own = px(css[axis]) + (css.boxSizing === 'border-box' ? 0 : ends.reduce((sum, end) => sum + px(css[`padding${end}`]) + px(css[`border${end}Width`]), 0))
+        const whole = side ? own : element[axis === 'width' ? 'offsetWidth' : 'offsetHeight']
+        return Math.abs(own - whole) <= 1 ? own : whole
+      }
+      const [w, h] = [size('width', ['Left', 'Right']), size('height', ['Top', 'Bottom'])]
+      const ends = ['Top', 'Right', 'Bottom', 'Left']
+      const borders = ends.map((end) => `${css[`border${end}Width`]} ${css[`border${end}Style`]} ${css[`border${end}Color`]}`)
+      const bordered = ends.some((end) => px(css[`border${end}Width`]) > 0)
+      const plain = !bordered || (borders.every((border) => border === borders[0]) && css.borderTopStyle === 'solid' && css.outlineStyle === 'none')
+      if (!plain || css.borderImageSource !== 'none' || css.display === 'inline' || css.borderCollapse === 'collapse' || !w || !h) {
+        if (outer.some(clipped)) problems.push(name)
+        continue
+      }
+      const corners = ['TopLeft', 'TopRight', 'BottomRight', 'BottomLeft'].map((corner) => {
+        const [a, b = a] = css[`border${corner}Radius`].split(' ')
+        return [a.endsWith('%') ? (px(a) / 100) * w : px(a), b.endsWith('%') ? (px(b) / 100) * h : px(b)]
+      })
+      const fit = Math.min(1, w / (corners[0][0] + corners[1][0] || 1), w / (corners[2][0] + corners[3][0] || 1), h / (corners[0][1] + corners[3][1] || 1), h / (corners[1][1] + corners[2][1] || 1))
+      todo.push({
+        element, side, w, h, outer,
+        corners: corners.map(([a, b]) => [a * fit, b * fit]),
+        rest: shadows.filter((shadow) => !outer.includes(shadow)).map(({ text }) => text).join(', ') || 'none',
+        border: bordered ? { outlineStyle: 'solid', outlineWidth: css.borderTopWidth, outlineColor: css.borderTopColor, outlineOffset: `-${css.borderTopWidth}` } : {},
+      })
+    }
+  }
+
+  /** The shadow around the box, not under it, as an SVG. Each blur is drawn small and scaled up: it has no detail to lose. */
+  const draw = ({ w, h, outer, corners }) => {
+    const margin = Math.ceil(Math.max(...outer.map(({ x, y, blur, spread }) => Math.max(Math.abs(x), Math.abs(y)) + Math.max(0, spread) + blur * 1.6)))
+    const [width, height] = [w + 2 * margin, h + 2 * margin]
+    const images = outer.toReversed().map(({ color, x, y, blur, spread }) => {
+      const small = 24 / (blur / 2)
+      const canvas = Object.assign(document.createElement('canvas'), { width: Math.ceil(width * small), height: Math.ceil(height * small) })
+      const context = canvas.getContext('2d')
+      const alpha = color.match(/^rgba\(.*,\s*([\d.]+)\)$/)?.[1] ?? color.match(/\/\s*([\d.]+)\)$/)?.[1] ?? 1
+      context.scale(canvas.width / width, canvas.height / height)
+      context.filter = 'blur(24px)'
+      context.fillStyle = color.replace(/^rgba\((.*),[^,]*\)$/, 'rgb($1)').replace(/\s*\/[^/]*\)$/, ')')
+      context.beginPath()
+      const box = [Math.max(0, w + 2 * spread), Math.max(0, h + 2 * spread)]
+      context.roundRect(margin + x - spread, margin + y - spread, ...box, corners.map(([a, b]) => ({ x: a && Math.max(0, a + spread), y: b && Math.max(0, b + spread) })))
+      context.fill()
+      return `<image href="${canvas.toDataURL()}" width="${width}" height="${height}" preserveAspectRatio="none" opacity="${alpha}"/>`
+    })
+    const [[ax, ay], [bx, by], [cx, cy], [dx, dy]] = corners
+    const [l, t, r, b] = [margin, margin, margin + w, margin + h]
+    const hole = `M${l + ax} ${t}H${r - bx}A${bx} ${by} 0 0 1 ${r} ${t + by}V${b - cy}A${cx} ${cy} 0 0 1 ${r - cx} ${b}H${l + dx}A${dx} ${dy} 0 0 1 ${l} ${b - dy}V${t + ay}A${ax} ${ay} 0 0 1 ${l + ax} ${t}Z`
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><clipPath id="c"><path clip-rule="evenodd" d="M0 0H${width}V${height}H0Z${hole}"/></clipPath><g clip-path="url(#c)">${images.join('')}</g></svg>`
+    return { margin, url: `data:image/svg+xml;base64,${btoa(svg)}` }
+  }
+  await Promise.all(todo.map(async (item) => {
+    const key = JSON.stringify([item.w, item.h, item.corners, item.outer.map(({ text }) => text)])
+    let picture = memory.pictures.get(key)
+    if (!picture) {
+      if (memory.pictures.size > 200) memory.pictures.clear()
+      memory.pictures.set(key, (picture = draw(item)))
+      picture.image = Object.assign(new Image(), { src: picture.url })
+    }
+    await picture.image.decode()
+    item.picture = picture
+  }))
+  for (const { element, side, rest, border, picture } of todo) {
+    const look = {
+      boxShadow: rest, ...border, borderImageSource: `url("${picture.url}")`, borderImageSlice: '0 fill',
+      borderImageWidth: '0', borderImageOutset: `${picture.margin}px`, borderImageRepeat: 'stretch',
+    }
+    const animation = element.animate([look, look], { duration: 1, fill: 'both', pseudoElement: side || undefined })
+    animation.pause()
+    memory.drawn.set(element, { ...memory.drawn.get(element), [side]: animation })
+  }
+  return problems
+}
+
 // ---------------------------------------------------------------------------------------------- web
 
 /** Runs ffmpeg with `list` and resolves when it exits cleanly. */
@@ -698,12 +925,20 @@ async function encodeWeb({ master, frames, loop, trailer }) {
       // duration spans fade - 1 frames, so the last frame is 100% the head: no ghost of the ending at the seam.
       `[main][head]xfade=transition=fade:duration=${(fade - 1) / FPS}:offset=${(frames - 2 * fade) / FPS}[base]`
     : '[src]null[base]')
-  const scaled = (label, w, h) => `scale=${w}:${h}:flags=lanczos+accurate_rnd+full_chroma_int`
+  const scaled = (w, h) => `scale=${w}:${h}:flags=lanczos+accurate_rnd+full_chroma_int`
   const graph = [
     base,
-    `[base]split=2[big][small]`,
-    `[big]${trailer ? `${scaled('1080', 1920, 1080)}${COLOUR.scale},format=yuv444p10le,${COLOUR.tag},` : ''}split=2[v1080a][v1080h]`,
-    `[small]${scaled('720', 1280, 720)}${trailer ? `${COLOUR.scale},format=yuv444p10le,${COLOUR.tag}` : ''},split=2[v720a][v720h]`,
+    `[base]split=4${WEB.sizes.map(({ label }) => `[${label}a][${label}h]`).join('')}`,
+    // Smooth gradients: enough for 10-bit AV1, with the noise for 8-bit H.264.
+    ...WEB.sizes.flatMap((size, i) => {
+      const { label, width, height } = size
+      const last = `${scaled(width, height)}:sws_dither=none${trailer ? COLOUR.scale : ''}`
+      const tag = trailer ? `,${COLOUR.tag}` : ''
+      return [
+        `${smoothed(`${label}a`, size)},${last},format=yuv420p10le${tag}[v${label}a]`,
+        `${smoothed(`${label}h`, size, `${i + 1}:v`, `s${label}`)},${last},format=yuv420p${tag}[v${label}h]`,
+      ]
+    }),
   ].join(';')
   const file = (suffix) => path.join(webDir, `${name}${suffix}`)
   const encodes = WEB.sizes.flatMap(({ label }) => [
@@ -717,12 +952,12 @@ async function encodeWeb({ master, frames, loop, trailer }) {
     '-g', gop, '-keyint_min', gop, '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-r', String(FPS), file(`-${label}.mp4`),
   ])
   const t0 = Date.now()
-  await ffmpegRun(['-i', master, '-filter_complex', graph, ...encodes])
+  await ffmpegRun(['-i', master, ...WEB.sizes.flatMap(writeNoise), '-filter_complex', graph, ...encodes])
   // Posters: the video's first frame (with a loop, the frame the crossfade hands over to).
   const first = crossfade ? fade : 0
   for (const { label, width, height } of WEB.sizes) {
     await ffmpegRun([
-      '-i', master, '-vf', `select=eq(n\\,${first}),${scaled(label, width, height)}`, '-frames:v', '1',
+      '-i', master, '-vf', `select=eq(n\\,${first}),${scaled(width, height)}`, '-frames:v', '1',
       '-c:v', 'libwebp', '-quality', String(WEB.posterQuality), file(`-poster-${label}.webp`),
     ])
   }
