@@ -133,8 +133,9 @@ Normal: every shot is a large, blurred copy of the section. Judge a trailer on a
 
 ## Smaller ones
 
-- **Fonts**: the showcase waits for `document.fonts.ready` before measuring. A font that loads later
-  (lazy `@font-face` on a later element) shifts layout after measuring: preload it.
+- **Fonts**: the showcase lays the section out, then waits for `document.fonts.ready` before measuring, and
+  the renderer waits (up to 5s) for a font first used on a later frame. Such a font still shifts the
+  layout after measuring: preload it. "A font did not load within 5s" in the log: check the font's address.
 - **Lazy images**: `loading="lazy"` images off-screen at measure time may never load in the render.
   Use eager loading on the showcase.
 - **HMR during a render**: saving a file while rendering against your dev server reloads the page and

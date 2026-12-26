@@ -197,6 +197,7 @@ process.on('SIGINT', () => {
 })
 
 const browser = await launch()
+let fontsGivenUp = false
 let ffmpeg
 let ffmpegDone
 try {
@@ -342,6 +343,24 @@ async function openFilm(url, shot) {
 
   const shoot = async () => (await cdp.send('Page.captureScreenshot', { format: 'png', optimizeForSpeed: true })).data
   let checked = false
+  /**
+   * A font first used on this frame may still be loading, and stand-in letters would be captured. Real time,
+   * at most 5s, like images. A font that never comes is waited for only once.
+   */
+  const fonts = async () => {
+    if (fontsGivenUp) return
+    const loading = page.evaluate(() => {
+      void document.body.offsetWidth
+      return document.fonts.status === 'loading' ? document.fonts.ready.then(() => true) : true
+    })
+    let timer
+    const loaded = await Promise.race([loading, new Promise((resolve) => (timer = setTimeout(resolve, 5000, false)))])
+    clearTimeout(timer)
+    if (loaded) return
+    loading.catch(() => {})
+    fontsGivenUp = true
+    console.warn('A font did not load within 5s: the video may show a stand-in font. Check it.')
+  }
   return {
     ...info,
     /** Starts from the beginning. Returns the showcase's time then, ms. */
@@ -368,6 +387,7 @@ async function openFilm(url, shot) {
      * not drawn yet, and everything stands still meanwhile. Gives up after `tries` (a playing <video>).
      */
     capture: async (progress) => {
+      await fonts()
       let picture = await shoot()
       if (!checked) {
         const size = [Buffer.from(picture, 'base64')].map((png) => `${png.readUInt32BE(16)}×${png.readUInt32BE(20)}`)[0]

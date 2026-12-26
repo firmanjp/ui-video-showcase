@@ -39,7 +39,7 @@ export default function TrailerScene({ config }: { config: ShowcaseConfig }) {
   const only = useMemo(shotFromUrl, [])
   const debug = useMemo(debugFromUrl, [])
   /** run: a new value gives every shot a new copy. probe: the flat copy the targets are measured on. */
-  const [copies, setCopies] = useState<{ run: number; probe: boolean; shots: number[] }>({ run: 0, probe: false, shots: [] })
+  const [copies, setCopies] = useState<{ run: number; probe: boolean; shots: number[] }>({ run: 0, probe: true, shots: [] })
   const [scale, setScale] = useState(() => window.innerWidth / FRAME.width)
   const mounted = useRef<number[]>([])
   const run = useRef(0)
@@ -202,6 +202,9 @@ export default function TrailerScene({ config }: { config: ShowcaseConfig }) {
       frame()
       raf = requestAnimationFrame(loop)
     }
+    // The flat copy is there from the first render: a font only starts loading once text on the page is laid
+    // out in it, and until then `ready` says yes too early.
+    void probeRef.current?.offsetWidth
     document.fonts.ready.then(() => {
       if (cancelled) return
       start()

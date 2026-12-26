@@ -20,6 +20,8 @@ no longer makes the captures larger, so every video was made from 1920×1080 pic
 
 - Every frame is captured until two pictures in a row are the same, so a frame never misses a part that
   the browser hadn't drawn yet.
+- A frame waits for a font that is still loading (from Google Fonts, for example), so stand-in letters never
+  end up in the video.
 - It draws on the GPU when it can: with Playwright's own full Chromium, else an installed Chrome.
   `--software` turns it off.
 - Trailers are filmed one shot, and one page, at a time, to save memory.

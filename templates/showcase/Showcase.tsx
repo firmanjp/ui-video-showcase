@@ -341,6 +341,8 @@ function ShowcaseScene({ config }: { config: ShowcaseConfig }) {
       frame()
       raf = requestAnimationFrame(loop)
     }
+    // Lay the section out first: until then its fonts aren't requested, and `ready` says yes too early.
+    void document.body.offsetWidth
     document.fonts.ready.then(() => {
       if (cancelled) return
       start()
