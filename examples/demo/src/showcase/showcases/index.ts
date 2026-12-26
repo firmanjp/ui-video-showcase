@@ -3,12 +3,19 @@ import Hero from '../../sections/Hero'
 import { defineShowcases } from '../define'
 import { bold, elegant } from './features.shots'
 import { hero } from './hero.shots'
+import { featuresTrailer, heroTrailer } from './trailer.shots'
 
 const featureTargets = {
   header: { selector: 'header' },
   insights: { selector: 'article', index: 0 },
   tasks: { selector: 'article', index: 1 },
   sync: { selector: 'article', index: 2 },
+}
+
+const heroTargets = {
+  headline: { selector: 'h1' },
+  illustration: { selector: '.illustration' },
+  cta: { selector: '.cta' },
 }
 
 /**
@@ -40,13 +47,26 @@ export const showcases = defineShowcases({
     background: '#f4f2ec',
     tone: 'light',
     worldWidth: 1440,
-    targets: {
-      headline: { selector: 'h1' },
-      illustration: { selector: '.illustration' },
-      cta: { selector: '.cta' },
-    },
+    targets: heroTargets,
     // Headline, illustration and button are not cards: one blur layer with a sharp hole follows the focus.
     dofStyle: 'layer',
     plan: hero,
+  },
+  'features-trailer': {
+    Section: Features,
+    background: '#0d0e12',
+    tone: 'dark',
+    worldWidth: 1440,
+    targets: featureTargets,
+    slots: ['insights', 'tasks', 'sync'],
+    plan: featuresTrailer,
+  },
+  'hero-trailer': {
+    Section: Hero,
+    background: '#f4f2ec',
+    tone: 'light',
+    worldWidth: 1440,
+    targets: heroTargets,
+    plan: heroTrailer,
   },
 })

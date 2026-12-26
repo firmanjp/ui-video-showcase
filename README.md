@@ -34,6 +34,10 @@ A hero section, where the camera follows the page's own animation (headline, the
 
 ![The hero filmed in the Showcase style](media/hero.gif)
 
+The Trailer style: quick cuts between close-ups, then the whole section.
+
+![The grid filmed in the Trailer style: steep close-ups that cut from card to card, with a soft focus](media/features-trailer.gif)
+
 These are small GIF previews. The real videos are sharp 1920×1080 MP4 files at 60 or 30 frames per second.
 
 - **It films your real website.** Not a screenshot, not a mock-up. Your fonts, colours and animations, exactly as they are.
@@ -103,16 +107,17 @@ and ask again.
    the video file). If your project already uses one of these names, Claude picks another one and
    tells you, so nothing you already have is replaced.
 3. **Pick a style.** Claude suggests a style that suits your section and asks where the camera
-   should start. Pick one of the four styles below, or describe what you want in your own words.
+   should start. Pick one of the five styles below, or describe what you want in your own words.
    For a hero, the order follows the hero's own animation, so Claude asks whether to open on the
    whole hero or straight on its first part instead.
 4. **Preview.** Claude starts your website and gives you a link like
    `http://localhost:5173/?showcase=pricing`. Open it in your browser to watch the camera move.
    Press **R** to replay. A wide browser window (16:9) looks most like the final video.
+   For the Trailer style, ask for a **draft** instead: a small, quick video. Trailers can be too heavy
+   to play smoothly in the browser, so the preview can stutter where the video doesn't.
 5. **Adjust.** Tell Claude what to change, in plain words: *"slower"*, *"less tilt"*,
    *"start on the right card"*, *"stay longer on the chart"*. Preview again.
-6. **Render.** Say *"render it"*. Claude makes the video. A 15-second video takes about a minute
-   or two.
+6. **Render.** Say *"render it"*. Claude makes the video. A 15-second video takes a few minutes.
 
 **Where are my videos?** In a `recordings/showcase` folder inside your project, for example
 `recordings/showcase/pricing.mp4`, or `recordings/showcase/pricing-web/` for a web version. Claude
@@ -125,6 +130,9 @@ Copy any of these and change the details:
 
 - *"Make a showcase video of my pricing section, Elegant style."*
 - *"Record my features grid in the Bold style."*
+- *"Make a trailer of my features section, a cut every 2 seconds."*
+- *"Show me a quick draft of the trailer first."*
+- *"The third shot is too short to read. Fix it and render only that shot."*
 - *"Start from the left with a dramatic tilt, zoom in but not too far."*
 - *"Record my hero, move to the illustration after the headline appears."*
 - *"Make a video of my hero that only focuses on the signup form."*
@@ -166,7 +174,7 @@ You can mention any of these in your request. "A bit more" and "a bit less" work
 | **Opening and closing** | flat full view | Starts (or ends) on the whole section, straight on. |
 | | straight into detail | Starts (or ends) already close up on a part. |
 
-**The four ready-made styles:**
+**The five ready-made styles:**
 
 | Style | In short | Good for |
 |---|---|---|
@@ -174,6 +182,13 @@ You can mention any of these in your request. "A bit more" and "a bit less" work
 | **Bold** | close zoom, dramatic tilt, snappy, strong blur, from the right, straight into detail | launches, social media |
 | **Showcase** | medium zoom, medium tilt, normal speed, soft blur, zig-zag from the top left | a clear tour of every part |
 | **Spotlight** | close zoom, medium tilt, calm, strong blur, one part only | heroes, a single feature |
+| **Trailer** | hard cuts on a beat, steep close-ups, soft focus like a camera lens, a longer last shot | launches, teasers |
+
+**Trailer works a little differently.** The other styles glide one camera through your section and wait
+for each animation. Trailer jumps from close-up to close-up on a steady beat, a new shot every 2.2
+seconds. The camera never stands still, and the angle switches sides with every shot. You can ask for
+faster or slower cuts, or tell Claude the tempo of your music (*"match it to 120 BPM"*). The zoom, tilt,
+blur and start settings above work here too, with stronger numbers.
 
 ## 7. Output
 
@@ -187,6 +202,10 @@ video will be shown. Just tell Claude where the video is going.
 | **web** | a folder, `name-web`, with small video files, a preview picture and ready-to-paste code | Your own website: product pages, landing pages. |
 
 Say *"render it"* for `social`, *"make a version for X"* for `x`, or *"make a web version"* for `web`.
+
+Want a quick look first? Ask for a **draft**: a smaller video (1280×720, 30 frames per second), named
+`name-draft.mp4`, that is ready much sooner. You can also ask for a draft of a single shot. A new draft
+replaces the old one; your finished videos are never replaced without asking.
 
 ### Use it on your website
 
@@ -284,6 +303,12 @@ see them in the code. Two easy options:
 
 ## 9. Troubleshooting
 
+**The Trailer preview stutters, or a shot shows up late.** That's only the live preview, which is heavy
+for the browser. Ask Claude for a draft and look at that instead.
+
+**Rendering is very slow.** Claude uses your graphics card when it can. If the render says *"Drawing on the
+processor"*, ask Claude to install Playwright's full Chromium browser (`npx playwright install chromium`).
+
 **The video is blank or shows an error message.** The preview page could not find your section.
 Open the preview link in your browser and tell Claude what you see there.
 
@@ -356,13 +381,15 @@ in each version is in [CHANGELOG.md](CHANGELOG.md).
 ## For developers
 
 - `SKILL.md`: the workflow Claude follows. `references/`: camera numbers and presets, depth of field,
-  story beats (`storyDone`, timeline moments), encoding, pitfalls.
+  story beats (`storyDone`, timeline moments), the Trailer style, encoding, pitfalls.
 - `templates/showcase/`: the React kit copied into a project. `templates/example.shots.ts`: a shot
   list to start from (not copied). `scripts/install.mjs`: installs or updates the kit, picks free
   names, writes `showcase.config.json`, checks the packages. `scripts/render.mjs`: the renderer
-  (Playwright fake clock, frozen CDP animation timeline, 2× capture, lanczos downscale, ffmpeg-static).
+  (Playwright fake clock, frozen CDP animation timeline, 2× capture on the GPU when there is one, lanczos
+  downscale, ffmpeg-static).
 - `examples/demo/`: a Vite + React app with the kit installed. `cd examples/demo && npm install && npm run dev`,
-  then open `/?showcase=features-elegant`, `/?showcase=features-bold` or `/?showcase=hero`.
+  then open `/?showcase=features-elegant`, `/?showcase=features-bold`, `/?showcase=hero`,
+  `/?showcase=features-trailer` or `/?showcase=hero-trailer`.
   Render: `npm run render:video -- --showcase hero --url http://localhost:5173/`.
 - `tests/collisions.mjs`: installs the kit into a copy of `tests/collision-fixture/project` (a project
   that already has its own `src/stage/`, `?stage=`, a global `Window.__stage`, a `src/showcase/`

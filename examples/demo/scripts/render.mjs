@@ -6,6 +6,7 @@
  *   node render.mjs --showcase features                              (dev server already running on :5173)
  *   node render.mjs --showcase hero --preset x --url http://localhost:3000/
  *   node render.mjs --showcase features --serve "npm run dev"
+ *   node render.mjs --showcase features --draft --shot 2             (a quick look at one shot)
  *
  * Settings shared with the kit come from showcase.config.json in the current folder (the project root):
  * the URL parameter (`param`), the window handle (`handle`) and the output folder (`out`).
@@ -13,6 +14,10 @@
  * Options
  *   --showcase <id>   showcase id (required; `--stage` still works)
  *   --preset <name>   social | x | web                              (default: social; `default` = social)
+ *   --draft           a quick look instead of a preset: 1280×720, 30fps, <name>-draft.mp4. The only
+ *                     file that is replaced without asking
+ *   --shot <n>        only this shot, from 1 (<name>-shot<n>.mp4). Not for web
+ *   --software        draw on the processor even when a GPU is available
  *   --fps <n>         web only: 60 or 30                              (default: 60)
  *   --no-loop         web only: no seamless loop                      (default: loop on for web)
  *   --keep-master     web only: keep the lossless 1080p master (<name>-master.mkv) in the folder
@@ -26,13 +31,19 @@
  *   --timeout <s>     page load timeout per attempt, seconds          (default: 60)
  *
  * How it works
- * - Headless Chromium at 1920×1080 CSS px, deviceScaleFactor 2 (3840×2160 frames): text and hairlines
- *   stay sharp on the tilted plane. ffmpeg downscales with lanczos.
+ * - Headless Chromium at 1920×1080 CSS px, drawn at 2x (3840×2160 frames): text and hairlines stay sharp
+ *   on the tilted plane. ffmpeg downscales with lanczos. The 2x is a browser flag as well: with only
+ *   Playwright's deviceScaleFactor, the captures come out at 1x. The first frame's size is checked.
+ * - It draws on the GPU when a browser here can (see launch()), else on the processor: same picture,
+ *   much slower with a lot of blur.
+ * - A frame is only taken once two captures in a row are the same, so no part of it is missing.
  * - Playwright's page.clock owns Date, performance.now, timers and requestAnimationFrame. Math.random
  *   is seeded. The document timeline (CSS animations / transitions, WAAPI) is frozen over CDP, and every
  *   running animation is stepped by hand from its own currentTime, in lockstep with the clock.
  * - Each frame steps 1/fps (cumulative whole-ms steps: no drift), is captured as a lossless PNG and
  *   piped into ffmpeg (no frames on disk).
+ * - Trailer style: every shot is filmed on a page of its own, one page at a time. Its close-ups take a lot
+ *   of memory, and one shot alone (--shot) comes out the same as in the whole video.
  * - Presets (see references/encoding.md):
  *   social   60fps, CRF 14, one capture, two files (`default` is an alias):
  *            <name>.mp4         H.264 High 4.2, -maxrate 50M -bufsize 62.5M (social platforms)
@@ -58,7 +69,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const WIDTH = 1920
 const HEIGHT = 1080
-const SCALE = 2
+const DRAFT = { fps: 30, width: 1280, height: 720 }
 const ENCODE = [
   '-c:v', 'libx264', '-preset', 'slow', '-tune', 'film', '-aq-mode', '3',
   '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-movflags', '+faststart',
@@ -80,6 +91,16 @@ const WEB = {
   /** Crossfade of the loop point, ms (the showcase holds still at least this long, LOOP in camera.ts). */
   loopFade: 500,
   posterQuality: 90,
+}
+
+/**
+ * Trailer: colours said explicitly, in the file and in the conversion (BT.709; ffmpeg would convert with
+ * BT.601). The transfer is tagged as what it is, sRGB, so players show the browser's colours.
+ */
+const COLOUR = {
+  scale: ':in_range=pc:out_range=tv:out_color_matrix=bt709',
+  tag: 'setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=iec61966-2-1',
+  args: ['-color_range', 'tv', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'iec61966-2-1'],
 }
 
 const PRESETS = {
@@ -113,10 +134,15 @@ const handle = project.handle ?? '__showcase'
 /** Old names that still work. */
 const ALIASES = { default: 'social' }
 const presetName = ALIASES[args.preset] ?? args.preset ?? 'social'
-const preset = PRESETS[presetName]
+const draft = Boolean(args.draft)
+const SCALE = draft ? 1 : 2
+const only = args.shot === undefined ? null : Number(args.shot)
+const preset = draft
+  ? { fps: DRAFT.fps, outputs: (name) => [{ file: `${name}.mp4`, args: ['-crf', '16'] }] }
+  : PRESETS[presetName]
 if (!showcaseId || !preset || args.help) {
   console.error(
-    'Usage: node render.mjs --showcase <id> [--preset social|x|web] [--fps 60|30] [--no-loop] [--url http://localhost:5173/] [--param showcase] [--out recordings/showcase] [--overwrite] [--serve "npm run dev"]',
+    'Usage: node render.mjs --showcase <id> [--preset social|x|web] [--draft] [--shot <n>] [--fps 60|30] [--no-loop] [--url http://localhost:5173/] [--param showcase] [--out recordings/showcase] [--overwrite] [--serve "npm run dev"]',
   )
   process.exit(showcaseId && !preset ? 1 : args.help ? 0 : 1)
 }
@@ -129,13 +155,19 @@ if (isWeb && FPS !== 60 && FPS !== 30) {
   console.error('--fps must be 60 or 30')
   process.exit(1)
 }
+if (only !== null && (!Number.isInteger(only) || only < 1 || isWeb)) {
+  console.error(isWeb ? '--shot does not work with the web preset. Use --draft --shot <n>.' : '--shot must be 1 or more')
+  process.exit(1)
+}
 const FRAME_MS = 1000 / FPS
-const baseName = args.name ?? showcaseId
+/** Frame i's time, whole ms (the clock steps in whole ms). */
+const frameTime = (i) => Math.round((i * 1000) / FPS)
+const baseName = `${args.name ?? showcaseId}${only === null ? '' : `-shot${only}`}${draft ? '-draft' : ''}`
 const outputs = preset.outputs(baseName).map((o) => ({ ...o, path: path.join(outDir, o.file) }))
 const shown = (p) => (path.relative(process.cwd(), p).startsWith('..') ? p : path.relative(process.cwd(), p))
 const webDir = path.join(outDir, `${baseName}-web`)
 const outNames = isWeb ? `${shown(webDir)}/` : outputs.map((o) => shown(o.path)).join(', ')
-await confirmOverwrite(isWeb ? [webDir] : outputs.map((o) => o.path))
+if (!draft) await confirmOverwrite(isWeb ? [webDir] : outputs.map((o) => o.path))
 mkdirSync(isWeb ? webDir : outDir, { recursive: true })
 /** web: seamless loop unless --no-loop. Other presets: the shot list decides (no URL override). */
 const loopParam = isWeb ? (args['no-loop'] ? '0' : '1') : null
@@ -164,104 +196,72 @@ process.on('SIGINT', () => {
   process.exit(130)
 })
 
-const browser = await chromium.launch()
+const browser = await launch()
 let ffmpeg
 let ffmpegDone
 try {
   await waitForServer(baseUrl, 120_000)
   const showcaseUrl = withShowcase(baseUrl, showcaseId, loopParam)
+  let film = await openFilm(showcaseUrl)
+  const { shots, total: planned } = film
+  const trailer = Boolean(shots)
+  if (trailer && only !== null && only > shots.length) throw new Error(`There are ${shots.length} shots, so no shot ${only}.`)
 
-  // Robust load: a cold dev server can take a long time on its first request (dependency
-  // pre-bundling, first compile). Try twice with a fresh page before giving up.
-  let page
-  for (let attempt = 1; ; attempt++) {
-    page = await openShowcase(showcaseUrl)
-    try {
-      await page.goto(showcaseUrl, { waitUntil: 'load', timeout: loadTimeout })
-      await page.waitForFunction((h) => window[h]?.ready === true, handle, { timeout: loadTimeout })
-      break
-    } catch (err) {
-      await page.close()
-      if (attempt >= 2) throw new Error(`The showcase did not load at ${showcaseUrl}: ${err.message.split('\n')[0]}`)
-      console.log(`Page load attempt ${attempt} failed (${err.message.split('\n')[0]}). Retrying once…`)
-    }
-  }
+  const length = trailer && only !== null ? shots[only - 1].duration : planned
+  const what = only === null ? showcaseId : `${showcaseId}, shot ${only}`
+  const about = trailer || only !== null ? '' : `~${(planned / 1000).toFixed(1)}s planned (grows while a part's story runs long) `
+  console.log(`Rendering ${what}: ${about}at ${FPS}fps (${draft ? 'draft, 720p' : presetName}) → ${outNames}`)
 
-  const cdp = await page.context().newCDPSession(page)
-  await cdp.send('Animation.enable')
-  await cdp.send('Animation.setPlaybackRate', { playbackRate: 0 })
-
-  const now = await page.evaluate(() => Date.now())
-  await page.clock.pauseAt(now + 100)
-  await page.evaluate((h) => {
-    window.__renderSync = { last: performance.now(), seen: new WeakSet() }
-    window[h].start()
-  }, handle)
-
-  const planned = await page.evaluate((h) => window[h].status().total, handle)
-  console.log(`Rendering ${showcaseId}: ~${(planned / 1000).toFixed(1)}s planned (grows while a part's story runs long) at ${FPS}fps (${presetName}) → ${outNames}`)
-
-  const capture = isWeb
-    ? [
-        // Lossless RGB master at 1080p: the web encodes need the total length (loop crossfade).
-        '-vf', `scale=${WIDTH}:${HEIGHT}:flags=lanczos+accurate_rnd+full_chroma_int`,
-        '-c:v', 'libx264rgb', '-qp', '0', '-preset', 'ultrafast', '-pix_fmt', 'bgr24', outputs[0].path,
-      ]
-    : null
-  ffmpeg = spawn(
-    ffmpegPath,
-    [
-      '-hide_banner', '-loglevel', 'warning', '-y',
-      '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'png', '-i', '-',
-      ...(capture ?? ['-filter_complex', [
-        `[0:v]scale=${WIDTH}:${HEIGHT}:flags=lanczos+accurate_rnd+full_chroma_int`,
-        'format=yuv420p',
-        `split=${outputs.length}${outputs.map((_, i) => `[out${i}]`).join('')}`,
-      ].join(','),
-      ...outputs.flatMap((o, i) => ['-map', `[out${i}]`, ...ENCODE, '-r', String(FPS), ...o.args, o.path])]),
-    ],
-    { stdio: ['pipe', 'inherit', 'inherit'] },
-  )
-  ffmpegDone = new Promise((resolve, reject) => {
-    ffmpeg.on('error', reject)
-    ffmpeg.on('close', (code) => (code === 0 ? resolve() : reject(new Error(`ffmpeg exited with ${code}`))))
-  })
-
+  startEncoder(trailer)
   const started = Date.now()
-  let total = Math.ceil(planned / FRAME_MS)
-  let frames = 0
-  for (let i = 0; ; i++) {
-    // runFor rounds to whole ms (1000/60 would run as 17ms, 2% fast): step to the rounded cumulative
-    // frame time instead, 16/17ms steps, never more than 0.5ms off true time.
-    if (i > 0) await page.clock.runFor(Math.round((i * 1000) / FPS) - Math.round(((i - 1) * 1000) / FPS))
-    const status = await page.evaluate(syncFrame, handle)
-    if (status.t >= status.total) break
-    total = Math.max(i + 1, Math.ceil(status.total / FRAME_MS))
-    const { data } = await cdp.send('Page.captureScreenshot', { format: 'png', optimizeForSpeed: true })
-    const png = Buffer.from(data, 'base64')
-    if (!ffmpeg.stdin.write(png)) await new Promise((resolve) => ffmpeg.stdin.once('drain', resolve))
-    frames = i + 1
-    const elapsed = (Date.now() - started) / 1000
-    const eta = (elapsed / frames) * (total - frames)
-    const line = `frame ${frames} of ${total}  ${((frames / total) * 100).toFixed(1)}%  eta ${clock(eta)}`
-    if (process.stdout.isTTY) process.stdout.write(`\r${line}   `)
-    else if (frames % Math.max(1, Math.round(total / 10)) === 0) console.log(line)
+  const progress = { frames: 0, total: Math.ceil(length / FRAME_MS), said: 0, retried: 0, unsettled: 0 }
+  let timeline
+  if (trailer) {
+    await film.close()
+    timeline = shots.map(({ name, start, duration }) => ({ name, start, duration }))
+    for (let n = only ?? 1; n <= (only ?? shots.length); n++) {
+      // One page at a time: a shot's page is closed before the next one opens.
+      film = await openFilm(showcaseUrl, n)
+      const { start, duration, lead } = shots[n - 1]
+      const from = await film.start()
+      if (Math.abs(from - (start - lead)) > 1) throw new Error(`Shot ${n} does not start where it should (${from} instead of ${start - lead}ms)`)
+      await filmFrames(film, { at: from, from: start, to: () => start + duration, progress })
+      timeline[n - 1] = (await film.timeline())[n - 1]
+      await film.close()
+    }
+  } else {
+    const from = await film.start()
+    if (only === null) {
+      await filmFrames(film, { at: from, from: 0, to: (status) => status.total, progress, grows: true })
+    } else {
+      // Earlier shots play first, not captured: when this one starts depends on when their signals come.
+      const shot = async () => (await film.timeline())[only - 1]
+      const first = await shot()
+      if (!first) throw new Error(`There is no shot ${only}.`)
+      await filmFrames(film, { at: from, shot, progress })
+    }
+    timeline = await film.timeline()
   }
-  const timeline = await page.evaluate((h) => window[h].timeline(), handle)
-  const loop = await page.evaluate((h) => window[h].loop === true, handle)
+  const { frames } = progress
+  const loop = film.loop
   ffmpeg.stdin.end()
   await ffmpegDone
   if (process.stdout.isTTY) process.stdout.write('\n')
   if (isWeb) {
     console.log(`Captured ${(frames / FPS).toFixed(2)}s, ${frames} frames in ${clock((Date.now() - started) / 1000)}. Encoding for the web…`)
-    await encodeWeb({ master: outputs[0].path, frames, loop })
+    await encodeWeb({ master: outputs[0].path, frames, loop, trailer })
   }
   console.log(`${(frames / FPS).toFixed(2)}s, ${frames} frames. Done in ${clock((Date.now() - started) / 1000)}: ${outNames}`)
+  if (progress.retried) console.log(`${progress.retried} frames were captured again until complete.`)
+  if (progress.unsettled) {
+    console.warn(`${progress.unsettled} frames never came out the same twice, so something in the section moves on its own clock (a <video>, an animated image, a Web Worker). Check it in the video.`)
+  }
   const sec = (ms) => `${(ms / 1000).toFixed(2)}s`
-  for (const shot of timeline) {
+  timeline.forEach((shot, i) => {
+    if (only !== null && i !== only - 1) return
     const signal = shot.signalAt === undefined ? '' : `, signal at ${sec(shot.signalAt - shot.start)} into the shot`
     console.log(`  ${sec(shot.start).padStart(7)}  ${shot.name} (${sec(shot.duration)}${signal})`)
-  }
+  })
 } catch (err) {
   ffmpegDone?.catch(() => {})
   ffmpeg?.stdin.destroy()
@@ -271,6 +271,194 @@ try {
 } finally {
   await browser.close()
   stopServer()
+}
+
+// ---------------------------------------------------------------------------------------------- film
+
+/**
+ * A browser that draws on the GPU if there is one: Playwright's own full Chromium, else an installed
+ * Chrome, else (or with --software) Playwright's small headless one, which always draws on the processor.
+ */
+async function launch() {
+  const flags = [`--force-device-scale-factor=${SCALE}`, '--force-color-profile=srgb']
+  if (!args.software) {
+    for (const channel of ['chromium', 'chrome']) {
+      let candidate
+      try {
+        candidate = await chromium.launch({ channel, args: [...flags, '--force-gpu-mem-available-mb=4096'] })
+        const session = await candidate.newBrowserCDPSession()
+        const { gpu } = await session.send('SystemInfo.getInfo')
+        const renderer = gpu.auxAttributes?.glRenderer ?? ''
+        if (/^enabled/.test(gpu.featureStatus?.rasterization ?? '') && !/swiftshader|llvmpipe|software/i.test(renderer)) {
+          console.log(`Drawing on the GPU (${channel === 'chrome' ? 'Chrome' : 'Chromium'} ${candidate.version()}).`)
+          return candidate
+        }
+      } catch {}
+      await candidate?.close().catch(() => {})
+    }
+  }
+  console.log(`Drawing on the processor${args.software ? '' : ': no browser here can use a GPU, so lots of blur takes long'}.`)
+  return chromium.launch({ args: flags })
+}
+
+/** Loads the showcase (or one shot of a trailer) on a new page, its clock stopped, ready to start. */
+async function openFilm(url, shot) {
+  if (shot !== undefined) {
+    const u = new URL(url)
+    u.searchParams.set('shot', shot)
+    url = u.toString()
+  }
+  // Robust load: a cold dev server can take a long time on its first request (dependency
+  // pre-bundling, first compile). Try twice with a fresh page before giving up.
+  let page
+  for (let attempt = 1; ; attempt++) {
+    page = await openShowcase()
+    try {
+      await page.goto(url, { waitUntil: 'load', timeout: loadTimeout })
+      await page.waitForFunction((h) => window[h]?.ready === true, handle, { timeout: loadTimeout })
+      break
+    } catch (err) {
+      await page.close()
+      if (attempt >= 2) throw new Error(`The showcase did not load at ${url}: ${err.message.split('\n')[0]}`)
+      console.log(`Page load attempt ${attempt} failed (${err.message.split('\n')[0]}). Retrying once…`)
+    }
+  }
+
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('Animation.enable')
+  await cdp.send('Animation.setPlaybackRate', { playbackRate: 0 })
+  // Until it's paused, the page's clock runs. On a busy computer the moment to pause at can already have
+  // passed when the call arrives: try again, further ahead.
+  for (let ahead = 100; ; ahead *= 5) {
+    const now = await page.evaluate(() => Date.now())
+    try {
+      await page.clock.pauseAt(now + ahead)
+      break
+    } catch (err) {
+      if (ahead > 5000) throw err
+    }
+  }
+  const info = await page.evaluate((h) => ({ shots: window[h].shots, total: window[h].status().total, loop: window[h].loop === true }), handle)
+
+  const shoot = async () => (await cdp.send('Page.captureScreenshot', { format: 'png', optimizeForSpeed: true })).data
+  let checked = false
+  return {
+    ...info,
+    /** Starts from the beginning. Returns the showcase's time then, ms. */
+    start: () =>
+      page.evaluate((h) => {
+        window.__renderSync = { last: performance.now(), seen: new WeakSet() }
+        window[h].start()
+        return window[h].status().t
+      }, handle),
+    /** Moves the clock on and draws that moment. */
+    step: async (ms) => {
+      if (ms > 0) await page.clock.runFor(ms)
+      return page.evaluate(syncFrame, handle)
+    },
+    timeline: () => page.evaluate((h) => window[h].timeline(), handle),
+    /** A new copy's images may still be loading. Real time, at most 5s: the page's own clock stands still. */
+    images: () =>
+      Promise.race([
+        page.evaluate(() => Promise.all([...document.images].filter((img) => img.loading !== 'lazy').map((img) => img.decode().catch(() => {}))).then(() => {})),
+        new Promise((resolve) => setTimeout(resolve, 5000)),
+      ]),
+    /**
+     * The picture, once two captures in a row are the same: a layer that has just appeared is sometimes
+     * not drawn yet, and everything stands still meanwhile. Gives up after `tries` (a playing <video>).
+     */
+    capture: async (progress) => {
+      let picture = await shoot()
+      if (!checked) {
+        const size = [Buffer.from(picture, 'base64')].map((png) => `${png.readUInt32BE(16)}×${png.readUInt32BE(20)}`)[0]
+        const expected = `${WIDTH * SCALE}×${HEIGHT * SCALE}`
+        if (size !== expected) throw new Error(`The browser captured ${size} instead of ${expected}.`)
+        checked = true
+      }
+      const tries = progress.unsettled > 5 ? 1 : 10
+      for (let i = 0; i < tries; i++) {
+        const again = await shoot()
+        if (again === picture) {
+          if (i > 0) progress.retried++
+          return Buffer.from(picture, 'base64')
+        }
+        picture = again
+      }
+      progress.unsettled++
+      return Buffer.from(picture, 'base64')
+    },
+    close: () => page.close(),
+  }
+}
+
+/**
+ * Plays from `at` (the showcase's time now) in frame steps and captures the frames from `from` up to `to`,
+ * or those of one `shot`. What comes before is played but not captured.
+ */
+async function filmFrames(film, { at, from = 0, to, shot, progress, grows = false }) {
+  const started = Date.now()
+  const before = progress.frames
+  let time = at
+  let first = true
+  for (let i = Math.ceil((at * FPS) / 1000 - 1e-6); ; i++) {
+    // runFor rounds to whole ms (1000/60 would run as 17ms, 2% fast): step to the rounded cumulative
+    // frame time instead, 16/17ms steps, never more than 0.5ms off true time.
+    const status = await film.step(frameTime(i) - time)
+    time = frameTime(i)
+    if (shot) {
+      const { start, duration } = await shot()
+      if (status.t < start) continue
+      if (status.t >= start + duration || status.t >= status.total) break
+      progress.total = Math.max(progress.frames + 1, Math.ceil(duration / FRAME_MS))
+    } else {
+      if (status.t >= to(status) || status.t >= status.total) break
+      if (time < from) continue
+      if (grows) progress.total = Math.max(i + 1, Math.ceil(status.total / FRAME_MS))
+    }
+    if (first) {
+      await film.images()
+      first = false
+    }
+    const png = await film.capture(progress)
+    if (!ffmpeg.stdin.write(png)) await Promise.race([new Promise((resolve) => ffmpeg.stdin.once('drain', resolve)), ffmpegDone])
+    progress.frames++
+    const { frames, total } = progress
+    const eta = ((Date.now() - started) / 1000 / (frames - before)) * (total - frames)
+    const line = `frame ${frames} of ${total}  ${((frames / total) * 100).toFixed(1)}%  eta ${clock(eta)}`
+    if (process.stdout.isTTY) process.stdout.write(`\r${line}   `)
+    else if (Math.floor((frames / total) * 10) > progress.said) {
+      progress.said = Math.floor((frames / total) * 10)
+      console.log(line)
+    }
+  }
+}
+
+/** ffmpeg, waiting for PNG frames. Trailers and nothing else get explicit colours: see COLOUR. */
+function startEncoder(trailer) {
+  const size = draft ? DRAFT : { width: WIDTH, height: HEIGHT }
+  const scale = `scale=${size.width}:${size.height}:flags=lanczos+accurate_rnd+full_chroma_int`
+  const video = [scale + (trailer ? COLOUR.scale : ''), 'format=yuv420p', ...(trailer ? [COLOUR.tag] : [])].join(',')
+  const encode = [...(draft ? ENCODE.map((a) => (a === 'slow' ? 'fast' : a)) : ENCODE), ...(trailer ? COLOUR.args : [])]
+  const output = isWeb
+    ? [
+        // Lossless RGB master at 1080p: the web encodes need the total length (loop crossfade).
+        '-vf', scale, '-c:v', 'libx264rgb', '-qp', '0', '-preset', 'ultrafast', '-pix_fmt', 'bgr24', outputs[0].path,
+      ]
+    : [
+        '-filter_complex', `[0:v]${video},split=${outputs.length}${outputs.map((_, i) => `[out${i}]`).join('')}`,
+        ...outputs.flatMap((o, i) => ['-map', `[out${i}]`, ...encode, '-r', String(FPS), ...o.args, o.path]),
+      ]
+  ffmpeg = spawn(
+    ffmpegPath,
+    ['-hide_banner', '-loglevel', 'warning', '-y', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'png', '-i', '-', ...output],
+    { stdio: ['pipe', 'inherit', 'inherit'] },
+  )
+  ffmpeg.stdin.on('error', () => {}) // ffmpeg quitting is reported by its exit code
+  ffmpegDone = new Promise((resolve, reject) => {
+    ffmpeg.on('error', reject)
+    ffmpeg.on('close', (code) => (code === 0 ? resolve() : reject(new Error(`ffmpeg exited with ${code}`))))
+  })
+  ffmpegDone.catch(() => {})
 }
 
 // ---------------------------------------------------------------------------------------------- helpers
@@ -477,7 +665,7 @@ function codecs(fps) {
  * React component. With a loop, the last `loopFade` ms crossfade into the first (the video starts
  * `loopFade` in, so its last frame flows into its first).
  */
-async function encodeWeb({ master, frames, loop }) {
+async function encodeWeb({ master, frames, loop, trailer }) {
   const name = baseName
   const fade = Math.round((WEB.loopFade / 1000) * FPS)
   const crossfade = loop && frames > fade * 3
@@ -494,15 +682,15 @@ async function encodeWeb({ master, frames, loop }) {
   const graph = [
     base,
     `[base]split=2[big][small]`,
-    `[big]split=2[v1080a][v1080h]`,
-    `[small]${scaled('720', 1280, 720)},split=2[v720a][v720h]`,
+    `[big]${trailer ? `${scaled('1080', 1920, 1080)}${COLOUR.scale},format=yuv444p10le,${COLOUR.tag},` : ''}split=2[v1080a][v1080h]`,
+    `[small]${scaled('720', 1280, 720)}${trailer ? `${COLOUR.scale},format=yuv444p10le,${COLOUR.tag}` : ''},split=2[v720a][v720h]`,
   ].join(';')
   const file = (suffix) => path.join(webDir, `${name}${suffix}`)
   const encodes = WEB.sizes.flatMap(({ label }) => [
-    '-map', `[v${label}a]`, '-an',
+    '-map', `[v${label}a]`, '-an', ...(trailer ? COLOUR.args : []),
     '-c:v', 'libsvtav1', '-preset', String(WEB.av1.preset), '-crf', String(WEB.av1.crf[label]), '-g', gop,
     '-pix_fmt', 'yuv420p10le', '-svtav1-params', 'tune=0', '-r', String(FPS), '-f', 'webm', file(`-${label}.webm`),
-    '-map', `[v${label}h]`, '-an',
+    '-map', `[v${label}h]`, '-an', ...(trailer ? COLOUR.args : []),
     '-c:v', 'libx264', '-preset', 'slow', '-tune', 'animation', '-crf', String(WEB.h264.crf[label]),
     '-profile:v', 'high', '-level:v', label === '1080' ? (FPS > 30 ? '4.2' : '4.0') : (FPS > 30 ? '3.2' : '3.1'),
     '-maxrate', WEB.h264.maxrate[label], '-bufsize', `${parseInt(WEB.h264.maxrate[label]) * 2}M`,
@@ -524,7 +712,7 @@ async function encodeWeb({ master, frames, loop }) {
   if (!args['keep-master']) rmSync(master)
 
   const rows = ['-1080.webm', '-1080.mp4', '-720.webm', '-720.mp4', '-poster-1080.webp', '-poster-720.webp']
-  console.log(`Encoded in ${clock((Date.now() - t0) / 1000)}${crossfade ? `, loop crossfade ${WEB.loopFade}ms` : loop ? '' : ', no loop'}:`)
+  console.log(`Encoded in ${clock((Date.now() - t0) / 1000)}${crossfade ? `, loop crossfade ${WEB.loopFade}ms` : trailer ? ', loops with a cut' : loop ? '' : ', no loop'}:`)
   for (const suffix of rows) {
     const bytes = statSync(file(suffix)).size
     console.log(`  ${`${name}${suffix}`.padEnd(name.length + 18)} ${(bytes / 1024 / 1024).toFixed(2).padStart(6)} MB`)

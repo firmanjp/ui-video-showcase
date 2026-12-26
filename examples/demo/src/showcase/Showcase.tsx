@@ -1,11 +1,14 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { arrivalTime, cubicBezier, FRAME, planShots, poseAt, resolveStyle, shotStarts, type Rect } from './camera'
 import { config as project } from './config'
 import { ShowcaseApiContext, ShowcaseRuntimeContext, type MountId, type ShowcaseApi, type ShowcaseRuntime } from './context'
+import { DEBUG_LABEL, DebugBoxes, debugFromUrl, roundRect } from './debug'
 import { applyPerCard, blendOutlines, clearPerCard, holeMask, projectRect } from './depthOfField'
 import { WORLD_ATTRIBUTE } from './inView'
 import { showcases } from './showcases'
+import { isTrailer } from './trailer/plan'
+import TrailerScene from './trailer/TrailerScene'
 import type { Shot, ShowcaseConfig } from './types'
 
 /**
@@ -23,6 +26,11 @@ export type ShowcaseControl = {
   timeline: () => { name: string; start: number; duration: number; signalAt?: number }[]
   /** When the camera lands on the first tour step, ms (see useShowcase().arrival). */
   arrival: number
+  /**
+   * Trailer style only: the shots, for the renderer, which films each on a page of its own (`&shot=<n>`,
+   * from 1). There the clock starts `lead` before the shot's cut.
+   */
+  shots?: { name: string; start: number; duration: number; lead: number }[]
   /** Restart from t = 0: the section remounts, the camera goes back to the first shot. */
   start: () => void
   /** Pose the camera for the current time (also runs on every animation frame). */
@@ -43,12 +51,6 @@ function loopFromUrl() {
   return value === null ? undefined : value !== '0' && value !== 'false'
 }
 
-/** `&debug=1`: draw every target's box with its name, and log the measured boxes. */
-const debugFromUrl = () => {
-  const value = params().get('debug')
-  return value !== null && value !== '0' && value !== 'false'
-}
-
 /**
  * Dev route `?showcase=<id>`: films a real section as a product video. The section sits on a plane in
  * 3D; a camera glides through the showcase's shots with depth of field on the focused target, waiting
@@ -63,7 +65,7 @@ export default function Showcase({ id }: { id: string }) {
       </p>
     )
   }
-  return <ShowcaseScene key={id} config={config} />
+  return isTrailer(config.plan.style) ? <TrailerScene key={id} config={config} /> : <ShowcaseScene key={id} config={config} />
 }
 
 function ShowcaseScene({ config }: { config: ShowcaseConfig }) {
@@ -390,39 +392,6 @@ function ShowcaseScene({ config }: { config: ShowcaseConfig }) {
       {/* Depth of field, layer style: one backdrop blur over the frame with a soft hole on the target. */}
       <div ref={dofRef} aria-hidden style={{ position: 'absolute', inset: 0, pointerEvents: 'none', display: 'none' }} />
       {debug && <div ref={debugLabelRef} style={DEBUG_LABEL} />}
-    </div>
-  )
-}
-
-const roundRect = (r: Rect) => ({ x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height) })
-
-const DEBUG_COLOR = '#ff2d8a'
-const DEBUG_LABEL: CSSProperties = {
-  position: 'absolute',
-  top: 12,
-  left: 12,
-  padding: '4px 8px',
-  font: '12px/1.4 ui-monospace, monospace',
-  color: '#fff',
-  background: DEBUG_COLOR,
-  borderRadius: 4,
-  pointerEvents: 'none',
-}
-
-/** `&debug=1`: every target's measured box, in section coordinates, moving with the camera. */
-function DebugBoxes({ rects }: { rects: Record<string, Rect> }) {
-  return (
-    <div aria-hidden style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
-      {Object.entries(rects).map(([id, r]) => {
-        const { x, y, width, height } = roundRect(r)
-        return (
-          <div key={id} style={{ position: 'absolute', left: x, top: y, width, height, outline: `2px ${id === 'section' ? 'dashed' : 'solid'} ${DEBUG_COLOR}`, outlineOffset: -1 }}>
-            <span style={{ ...DEBUG_LABEL, top: 0, left: 0, borderRadius: 0, padding: '2px 6px', whiteSpace: 'nowrap' }}>
-              {id} {x},{y} {width}×{height}
-            </span>
-          </div>
-        )
-      })}
     </div>
   )
 }

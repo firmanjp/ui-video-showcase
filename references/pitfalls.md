@@ -111,6 +111,26 @@ read the browser window. In a narrow preview window a grid can switch to its mob
 stacked), so the camera plans a different path than the render, which always uses a 1920×1080 window.
 Preview in a window at least as wide as `worldWidth`. Container queries follow the showcase width.
 
+## Parts missing from single frames → captured until complete
+
+Chrome sometimes hands over a picture before a layer that has just appeared is drawn: a line of text or a
+whole card is missing for one frame. The renderer captures every frame until two pictures in a row are
+the same (everything stands still meanwhile). The log says how many frames needed it. "Never came out the
+same twice" means something in the section moves on real time (a `<video>`, an animated GIF, a Web
+Worker): the render goes on, but check that part in the video.
+
+## `deviceScaleFactor` alone doesn't give 2x captures
+
+With current Playwright and Chromium, `Page.captureScreenshot` returns 1920×1080 pictures on a page with
+`deviceScaleFactor: 2`: the video is sharp enough to go unnoticed, but thin lines and small text are softer.
+A `clip` with `scale: 2` gives 3840×2160, but quietly sets the page's `devicePixelRatio` back to 1. The
+renderer starts the browser with `--force-device-scale-factor=2` instead, and stops if the first frame
+doesn't have the right size.
+
+## Trailer previews stutter
+
+Normal: every shot is a large, blurred copy of the section. Judge a trailer on a draft render (trailer.md).
+
 ## Smaller ones
 
 - **Fonts**: the showcase waits for `document.fonts.ready` before measuring. A font that loads later

@@ -1,6 +1,6 @@
 ---
 name: ui-video-showcase
-description: Turn a section of a React website into a cinematic product video (MP4). The real section sits on a tilted 3D plane, a camera glides from part to part with depth of field, waits for each part's animation to finish, and renders frame-perfect at 1080p. Use when the user asks for a product video, showcase video, promo clip, social video or launch video of their UI, wants to "record my section", "make a video of my hero / pricing / features / bento grid", or wants to film, animate a camera over, or export an MP4 of a page section.
+description: Turn a section of a React website into a cinematic product video (MP4). The real section sits on a tilted 3D plane, a camera glides from part to part with depth of field, waits for each part's animation to finish, and renders frame-perfect at 1080p. Or a trailer: steep close-ups with hard cuts on a beat. Use when the user asks for a product video, showcase video, promo clip, social video, trailer, teaser or launch video of their UI, wants to "record my section", "make a video of my hero / pricing / features / bento grid", or wants to film, animate a camera over, or export an MP4 of a page section.
 ---
 
 # UI video showcase
@@ -44,7 +44,8 @@ separate branch.
    an existing file; run again later, it updates the kit and keeps the `showcases/` folder.
 3. Packages: if `installCommand` is not null, run it. Never upgrade an installed or pinned package
    without asking (if Playwright is older than 1.45, the report says so: ask). Then
-   `npx playwright install chromium` (downloads the browser if needed).
+   `npx playwright install chromium` (downloads the browser if needed; without `--only-shell`, which
+   leaves out the one that can use the GPU).
 4. Add the dev-only route at the app's entry, next to whatever the entry already renders. The install
    report prints these lines with the right paths:
    ```tsx
@@ -110,7 +111,11 @@ presets' plain names. Then refine from their feedback.
   right?" only if the style tilts noticeably, else skip it. Do ask whether to open on the full hero
   (flat) or straight on the first part.
 
-- Presets: Elegant, Bold, Showcase, Spotlight (`presets` in `templates/showcase/camera.ts`).
+- Presets: Elegant, Bold, Showcase, Spotlight, Trailer (`presets` in `templates/showcase/camera.ts`).
+- **Trailer** is different: hard cuts on a beat, steep close-ups that never stop moving, a lens-like focus.
+  Suggest it for launches and teasers. Cuts come on time, not on signals: read `references/trailer.md`
+  before writing its shot list. Ask about the pace (a cut every 1.6, 2.2 or 2.8 seconds, or a tempo to
+  match) instead of where the camera starts.
 - Knobs: zoom (wide/medium/close), tilt (subtle/medium/dramatic), movement (calm/normal/snappy),
   blur (off/soft/strong), start (left/right/top/bottom/centre or a corner), path
   (in-order/zig-zag/single), open and close (flat/detail).
@@ -119,6 +124,7 @@ presets' plain names. Then refine from their feedback.
   one shot only → that step's `adjust`; anything else → `plan.edit`.
 
 All numbers and how to plan a path: `references/camera.md`. Depth of field: `references/depth-of-field.md`.
+Trailer: `references/trailer.md`.
 
 ### 4. Write the shot list
 
@@ -133,7 +139,8 @@ one showcase.
 Run the dev server and open `http://localhost:<port>/?showcase=<id>` (the parameter from
 `showcase.config.json`; a 16:9 window looks like the video). The console logs each shot and signal,
 and when the camera lands on the first part. Press R to replay. Check every target resolves (a warning
-names any selector that matches nothing); `&debug=1` shows the boxes.
+names any selector that matches nothing); `&debug=1` shows the boxes. For a Trailer, check only the
+targets here, and judge the look on a draft render (step 6).
 
 ### 6. Render
 
@@ -160,6 +167,12 @@ wrong, read `references/pitfalls.md` before changing the showcase.
 For `web`, preview the loop first at `/?showcase=<id>&loop=1`. After rendering, offer to place the
 video on their site: copy the `<id>-web` folder into the public folder and use the generated
 `<Id>Video.tsx` (React), or the `<video>` + `<script>` from `embed.html`.
+
+**Drafts.** `--draft` renders 1280×720 at 30fps (`<id>-draft.mp4`), and `--shot <n>` only one shot, from 1
+(`--draft --shot 3` → `<id>-shot3-draft.mp4`). A new draft replaces the last one without asking; nothing
+else is ever replaced. **Trailer videos: have the user review a draft render, not the browser.** Live
+playback can be too heavy, and then it stutters or shows a shot late. After a change to one shot,
+render only that shot.
 
 ## Good to know
 

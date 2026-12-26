@@ -4,6 +4,9 @@ While the camera is on a target with `focus`, everything else goes soft. The amo
 style's `blur` level (`LEVELS.blur`: off / soft 4px / strong 8px). Opening and closing flat shots
 never blur. Glides blend the blur in and out.
 
+Trailer has its own focus, a sharp line with blur growing away from it: see trailer.md. `dofStyle` and
+`dofTargets` do nothing there.
+
 ## Tone: dim vs wash (`tone` in the showcase config)
 
 - **dark** sections: unfocused parts blur and **dim** (`brightness(1 - dim)`). Dimming a dark card

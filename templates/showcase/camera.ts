@@ -39,6 +39,41 @@ export const LEVELS = {
   flatFill: 0.9,
   /** Slow sideways drift over a hold, output px, toward the next target. */
   driftPx: 14,
+
+  /** The Trailer style (trailer/): the same knobs, with their own numbers. Times in ms, angles in degrees. */
+  trailer: {
+    /** Share of the frame the target fills (by its tighter side). Over 1: cropped, only part of it shows. */
+    zoom: { wide: 0.75, medium: 1, close: 1.3 } satisfies Record<ZoomLevel, number>,
+    maxZoom: 5.5,
+    tilt: {
+      subtle: { x: 16, y: 7, z: 3 },
+      medium: { x: 25, y: 11, z: 5 },
+      dramatic: { x: 34, y: 15, z: 7 },
+    } satisfies Record<TiltLevel, { x: number; y: number; z: number }>,
+    /** beat: from one cut to the next. speed: at a shot's start and end, in times its slowest speed, at `slowest` (0 to 1). */
+    movement: {
+      calm: { beat: 2800, speed: { start: 1.7, end: 1.3, slowest: 0.52 } },
+      normal: { beat: 2200, speed: { start: 2, end: 1.5, slowest: 0.52 } },
+      snappy: { beat: 1600, speed: { start: 2.6, end: 1.8, slowest: 0.52 } },
+    } satisfies Record<MovementLevel, { beat: number; speed: { start: number; end: number; slowest: number } }>,
+    /** blur: at its strongest, output px. fade: how much white is over what's fully blurred (light sections only). */
+    blur: {
+      off: { blur: 0, fade: 0 },
+      soft: { blur: 6, fade: 0.18 },
+      strong: { blur: 10, fade: 0.3 },
+    } satisfies Record<BlurLevel, { blur: number; fade: number }>,
+    /** sharp: half the width of the sharp band. reach: from there to the full blur, output px. growth: over 1 starts more gently. */
+    lens: { sharp: 110, reach: 400, growth: 1.3 },
+    /** How far a target travels across the screen in a shot, output px. */
+    pan: 180,
+    /** A shot's zoom from and to (× the target's zoom), its pan from and to (× pan), and how much of the tilt is left at the end. */
+    travel: { zoomFrom: 0.9, zoomTo: 1.06, panFrom: -0.6, panTo: 0.25, settle: 0.7 },
+    /** The wide shots of the whole section: all in focus. */
+    wide: { fill: 0.84, tilt: { x: 14, y: 9, z: 3.4 } },
+    /** The closing wide shot stays this much longer than a beat, and starts this far into the section's own animation. */
+    lastExtra: 1000,
+    closeLead: 3000,
+  },
 }
 
 type Movement = { move: number; hold: number; minHold: number; open: number; close: number; drift: number; ease: readonly [number, number, number, number] }
@@ -57,20 +92,22 @@ export const presets = {
   showcase: { zoom: 'medium', tilt: 'medium', movement: 'normal', blur: 'soft', start: 'top-left', path: 'zig-zag', open: 'flat', close: 'flat' },
   /** One part only: push in, stay, pull back. Good for heroes and single features. */
   spotlight: { zoom: 'close', tilt: 'medium', movement: 'calm', blur: 'strong', start: 'centre', path: 'single', open: 'flat', close: 'flat' },
+  /** Hard cuts on a beat, steep close-ups that never stop moving, a lens-like focus. Good for launches and teasers. */
+  trailer: { kind: 'trailer', zoom: 'close', tilt: 'dramatic', movement: 'normal', blur: 'strong', start: 'left', path: 'in-order', open: 'detail', close: 'flat' },
 } as const satisfies Record<string, CameraStyle>
 
 /* ================================================================================================
  * Resolving a style into numbers
  * ============================================================================================== */
 
-function level<L extends string>(value: Level<L>): [L, number] {
+export function resolveLevel<L extends string>(value: Level<L>): [L, number] {
   return typeof value === 'string' ? [value, 1] : [value[0], value[1]]
 }
 
 export function resolveStyle(style: CameraStyle) {
-  const [tiltName, tiltFactor] = level(style.tilt)
-  const [moveName, speed] = level(style.movement)
-  const [blurName, blurFactor] = level(style.blur)
+  const [tiltName, tiltFactor] = resolveLevel(style.tilt)
+  const [moveName, speed] = resolveLevel(style.movement)
+  const [blurName, blurFactor] = resolveLevel(style.blur)
   const t = LEVELS.tilt[tiltName]
   const m = LEVELS.movement[moveName]
   const b = LEVELS.blur[blurName]
@@ -79,7 +116,7 @@ export function resolveStyle(style: CameraStyle) {
     /** Exact zoom, or a fill share of the frame (resolved per target). */
     zoom: (typeof style.zoom === 'number'
       ? { exact: style.zoom }
-      : { fill: LEVELS.zoom[level(style.zoom)[0]] * level(style.zoom)[1] }) as { exact: number } | { fill: number },
+      : { fill: LEVELS.zoom[resolveLevel(style.zoom)[0]] * resolveLevel(style.zoom)[1] }) as { exact: number } | { fill: number },
     tilt: { x: t.x * tiltFactor, y: t.y * tiltFactor, z: t.z * tiltFactor },
     movement: {
       move: m.move * slow,

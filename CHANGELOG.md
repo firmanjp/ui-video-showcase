@@ -1,5 +1,37 @@
 # Changelog
 
+## v2.1.0 (unreleased)
+
+**New: the Trailer style.** Hard cuts on a fixed beat (2.2s by default, or match it to your music), steep
+close-ups and one longer wide shot at the end. The camera never stops: fast, slow, fast within every
+shot. The angle switches sides with each shot. The focus works like a lens: one sharp line, with blur
+growing gradually away from it, and it can move during a shot. Light sections also fade toward white;
+there is no glow or vignette. Works for card grids and heroes, on light and dark sections, with the
+sections as they are: `style: { ...presets.trailer }`. How to use it: `references/trailer.md`.
+
+**New: drafts.** `render.mjs --draft` makes a quick 1280×720, 30fps video, and `--shot <n>` renders one
+shot only. Review Trailer videos as a draft: live playback in the browser can be too heavy.
+
+**Fixed: videos were captured at 1x, not 2x.** With current Playwright and Chromium, `deviceScaleFactor: 2`
+no longer makes the captures larger, so every video was made from 1920×1080 pictures instead of
+3840×2160. Thin lines and small text are now sharper. The renderer checks the size of the first frame.
+
+**Changed: rendering**
+
+- Every frame is captured until two pictures in a row are the same, so a frame never misses a part that
+  the browser hadn't drawn yet.
+- It draws on the GPU when it can: with Playwright's own full Chromium, else an installed Chrome.
+  `--software` turns it off.
+- Trailers are filmed one shot, and one page, at a time, to save memory.
+- Rendering takes longer than in v2.0.0: four times the pixels, captured at least twice.
+
+Elegant, Bold, Showcase and Spotlight keep their look, lengths and shot timings.
+
+The demo has two trailers: `/?showcase=features-trailer` (dark) and `/?showcase=hero-trailer` (light).
+
+To update a project, run the install script again. It refreshes the kit and `render.mjs`, and keeps your
+shot lists.
+
 ## v2.0.0 (2026-12-01)
 
 Fixes from the first real-project test (a hero in an existing app that already had its own video

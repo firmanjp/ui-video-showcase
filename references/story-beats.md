@@ -11,6 +11,9 @@ A shot ends when its part has said what it has to say. Each tour step has a `wai
 The hold after a signal is the movement level's `hold` (calm 1.1s, normal 0.8s, snappy 0.45s), or the
 showcase's `storyHold`. A shot never ends before its `minDuration` (glide + minimum stay).
 
+In the Trailer style shots end on the beat instead, and `lead` decides what is on camera (trailer.md).
+The signals are still worth having: the render log prints when each one came.
+
 ## The storyDone contract (cards)
 
 1. Wrap the card in the section: `<ShowcaseSlot id="pro"><PricingCard /></ShowcaseSlot>`. Off the

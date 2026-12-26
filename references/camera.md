@@ -1,5 +1,8 @@
 # Camera
 
+These are the numbers of the gliding styles (Elegant, Bold, Showcase, Spotlight). **Trailer** uses the same
+knobs with its own numbers and rules: trailer.md.
+
 Every number lives in one place: `LEVELS` in `<kit folder>/camera.ts`. A showcase's `plan.style` picks
 levels; the showcase turns them into shots once the section is measured (`planShots`). Change a level
 there to change the look of every showcase that uses it; change a showcase's `style` to change one showcase.
@@ -76,6 +79,7 @@ style: { ...presets.elegant, start: 'right' }
 | Bold | close | dramatic | snappy | strong | right | zig-zag | detail / flat | launches, social clips |
 | Showcase | medium | medium | normal | soft | top-left | zig-zag | flat / flat | a clear tour of every part |
 | Spotlight | close | medium | calm | strong | centre | single | flat / flat | heroes, one feature |
+| Trailer | close | dramatic | normal | strong | left | in-order | detail / flat | launches, teasers (own numbers, see trailer.md) |
 
 ## Free-form requests → config
 

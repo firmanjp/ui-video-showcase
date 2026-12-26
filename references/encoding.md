@@ -1,7 +1,7 @@
 # Encoding
 
-`render.mjs` captures at 3840×2160 (deviceScaleFactor 2) and downscales once to 1920×1080 with
-lanczos. `social` and `x` encode H.264 with libx264 `-preset slow -tune film -aq-mode 3`, `yuv420p`,
+`render.mjs` captures at 3840×2160 (2x, checked on the first frame; a draft captures at 1x) and downscales
+once to 1920×1080 with lanczos. Every frame is captured until two pictures in a row are the same. `social` and `x` encode H.264 with libx264 `-preset slow -tune film -aq-mode 3`, `yuv420p`,
 `+faststart` (plays before it has fully downloaded). `web` first writes a lossless 1080p master, then
 encodes AV1 and H.264 from it (see below). Encoding uses `ffmpeg-static`, so nothing else to install.
 
@@ -14,6 +14,31 @@ never replaced without a yes: in a terminal `render.mjs` asks, elsewhere it stop
 | `social` (alias `default`) | LinkedIn, Instagram, YouTube, Slack, decks | `<id>.mp4`, `<id>-master.mp4` |
 | `x` | X (Twitter) | `<id>-x.mp4` |
 | `web` | your own website | `<id>-web/` folder: AV1 + MP4 × 2 sizes, posters, embed |
+
+## Drafts and single shots
+
+| Option | Makes |
+|---|---|
+| `--draft` | `<id>-draft.mp4`: 1280×720, 30fps, CRF 16. Replaces the last draft without asking |
+| `--shot <n>` | only that shot, from 1: `<id>-shot<n>.mp4` (not with `web`) |
+| `--draft --shot <n>` | `<id>-shot<n>-draft.mp4`, the quickest check |
+
+Both work for every style, and are the way to review a Trailer (trailer.md). In the gliding styles the
+earlier shots still play (uncaptured), because their signals decide when a shot starts. In a Trailer each
+shot is filmed on a page of its own, one page at a time, so nothing else has to play.
+
+## GPU
+
+`render.mjs` draws on the GPU when it can and says so on its first line. It tries Playwright's own full
+Chromium, then an installed Chrome; if neither has a GPU to use, it draws on the processor, which gives
+the same picture but takes much longer with a lot of blur (Trailer, or the `layer` depth of field).
+`npx playwright install chromium` installs the browser that can use the GPU. `--software` forces the
+processor, for example if the GPU gives a wrong picture.
+
+## Colours
+
+Trailer videos say their colours explicitly (BT.709, with the sRGB transfer the browser drew in), so players
+show what the browser showed. The other styles encode as they always have.
 
 ## Presets
 
@@ -119,11 +144,13 @@ blocky noise and costs bitrate. So:
 Measured on the demo (a laptop, Apple silicon): files are small because CRF spends bits only where
 things move. Busy sections with photos or video inside will be several times larger.
 
-| Video | social (`.mp4` / `-master.mp4`) | x | Render time social / x |
-|---|---|---|---|
-| 3-card grid, 21.6s | 9 MB / 9 MB | 6 MB | 55s / 28s |
-| 3-card grid, 11.1s | 5 MB / 5 MB | 3 MB | 32s / 16s |
-| hero with layer blur, 11.1s | 3 MB / 3 MB | 3 MB | 98s / 49s |
+| Video | social (`.mp4` / `-master.mp4`) |
+|---|---|
+| 3-card grid, 21.6s | 9 MB / 9 MB |
+| 3-card grid, 11.1s | 5 MB / 5 MB |
+| hero with layer blur, 11.1s | 3 MB / 3 MB |
+| Trailer of the grid, 9.8s | 4 MB / 4 MB |
 
-Roughly 0.04s per frame at 4K capture, up to 0.15s with the `layer` depth of field (a full-frame
-backdrop blur). The `x` preset renders about twice as fast (half the frames).
+Rendering takes about 0.15 to 0.3s per frame on a GPU (every frame is 4K, and captured at least twice):
+3 to 4 minutes for a 20-second `social` video, about half that for `x` (half the frames), half a minute
+for a 10-second draft. The render prints how long is left.

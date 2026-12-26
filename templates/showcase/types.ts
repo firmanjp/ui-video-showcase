@@ -1,4 +1,5 @@
 import type { ComponentType } from 'react'
+import type { Point, TrailerPose } from './trailer/camera'
 
 /* ------------------------------------------------------------------------------------------------
  * Camera style: plain levels (numbers live in camera.ts → LEVELS). Every knob also takes
@@ -31,6 +32,8 @@ export type PathKind = 'in-order' | 'zig-zag' | 'single'
 export type Ending = 'flat' | 'detail'
 
 export type CameraStyle = {
+  /** trailer: hard cuts on a beat (presets.trailer). Left out: one camera gliding from part to part. */
+  kind?: 'trailer'
   /** How much of the frame the target fills. A plain number is an exact zoom (1 = 1 CSS px per output px at 1920 wide). */
   zoom: Level<ZoomLevel> | number
   /** How far the plane is turned in 3D. Factor scales the angles. */
@@ -83,7 +86,26 @@ export type TourStep = {
   name?: string
   /** Free-form tweaks for this step only, on top of the style. */
   adjust?: ShotAdjust
+  /**
+   * Trailer only: how far into the section's own animation this shot starts, ms (default 0: the section
+   * starts at the cut). A part that only begins at 1.7s in needs a lead of about 1500.
+   */
+  lead?: number
+  /** Trailer only: what is sharp. Default: the middle of the target. */
+  focus?: TrailerFocus
+  /** Trailer only: half the width of the sharp band for this shot, output px (default LEVELS.trailer.lens.sharp). */
+  sharp?: number
 }
+
+/** A target id (its middle), or a place on the step's own target: [0, 0] is its top left, [1, 1] its bottom right. */
+export type FocusPlace = string | readonly [number, number]
+
+export type TrailerFocus =
+  | FocusPlace
+  /** Moves from one place to the other between two times of the shot, ms from the cut (default 200 to 1000). */
+  | { from: FocusPlace; to: FocusPlace; start?: number; end?: number }
+  /** Stays on a target that moves by itself (measured on every frame). */
+  | { follow: string }
 
 export type ShotAdjust = {
   /** Zoom multiplier (0.85 = 15% wider). */
@@ -112,8 +134,21 @@ export type ShotPlan = {
    * a looping video never jumps. The `web` render turns it on (`?loop=1`); `?loop=0` turns it off.
    */
   loop?: boolean
-  /** Last word: edit the generated shots (any field) before they play. */
+  /** Last word: edit the generated shots (any field) before they play. Not for Trailer, see trailer.edit. */
   edit?: (shots: Shot[]) => Shot[]
+  /** Settings only the Trailer style has. */
+  trailer?: TrailerSettings
+}
+
+export type TrailerSettings = {
+  /** From one cut to the next, ms. Default: from the movement level (normal: 2200). Match it to the music. */
+  beat?: number
+  /** Length of the last shot, ms. Default: a beat + 1000 for the closing wide shot, a beat when it ends on a detail. */
+  last?: number
+  /** How far into the section's own animation the closing wide shot starts, ms. Default 3000. */
+  closeLead?: number
+  /** Last word: edit the generated shots (any field) before they play. */
+  edit?: (shots: TrailerShot[]) => TrailerShot[]
 }
 
 /* ------------------------------------------------------------------------------------------------
@@ -147,6 +182,25 @@ export type Shot = {
   loopBack?: boolean
 }
 
+/** One shot of a trailer: its own fresh copy of the section, filmed by one camera movement. */
+export type TrailerShot = {
+  name: string
+  target: string
+  /** From its cut to the next, ms. */
+  duration: number
+  /** The section starts this long before the cut, unseen, ms. */
+  lead: number
+  from: TrailerPose
+  to: TrailerPose
+  /** Section coordinates. Null: everything is sharp. */
+  focus: null | { at: Point } | { from: Point; to: Point; start: number; end: number } | { follow: string; at: Point }
+  /** Half the width of the sharp band, output px. Default: LEVELS.trailer.lens.sharp. */
+  sharp?: number
+  /** The signals the render log reports for this shot. They don't move the cut. */
+  slot?: string
+  moment?: string
+}
+
 /* ------------------------------------------------------------------------------------------------
  * One showcase = one section filmed one way. Every setting is per showcase: nothing is shared.
  * ---------------------------------------------------------------------------------------------- */
@@ -156,7 +210,7 @@ export type ShowcaseConfig = {
   Section: ComponentType
   /** Scene background behind the section (any CSS colour). */
   background: string
-  /** dark: unfocused targets dim. light: they wash toward the background. */
+  /** dark: unfocused targets dim. light: they wash toward the background. Trailer: only light fades, toward white. */
   tone: 'dark' | 'light'
   /** Width the section is laid out at (its desktop layout), CSS px. */
   worldWidth: number
